@@ -19,7 +19,21 @@ An Apache JMeter plugin built with Maven for functional and load testing of **Ag
   - **Conditional Task Extract (TA) & Task Polling (TT):** Skips polling (`N/A`) for direct `Message` responses and already-terminal `Task` responses; polls `GetTask` only for `WORKING` or `SUBMITTED` tasks.
   - **Workflow Result (WF):** Reports `Success`, `Failure`, or `Interrupted` (`INPUT_REQUIRED` / `AUTH_REQUIRED`), and maps total workflow time directly to JMeter's sample load time.
 - **View Results Tree Integration:** Populates full request/response payloads and attaches individual HTTP Sub-Results (`AC - Agent Card Discovery`, `SM - SendMessage`, `TT - GetTask Poll #N`).
-- **A2A Workflow Listener:** Displays per-stage timings (`Agent Card`, `Send Message`, `Task Extract`, `Task Polling`, `Total Workflow`), `Polls`, `Task State`, and `Outcome` with `N/A` for skipped stages.
+- **A2A Workflow Listener:** Displays per-stage timings (`Agent Card`, `Send Message`, `Task Extract`, `Task Polling`, `Total Workflow`), `Polls`, `Task State`, and `Outcome` with `N/A` for skipped stages.## Screenshots
+
+### A2A Protocol Sampler
+![Import Options](sample/samplerimage.png)
+
+### A2A Workflow Listener
+![Import Options](sample/Listner.png)
+
+### Mock Async A2A Agent Run
+
+run the mock server https://github.com/a2aproject/a2a-samples use this refe  ![Import Options](sample/agentrunmock.png)
+
+## Sample Test Plan
+
+Open [`sample/sampledesign.jmx`](sample/sampledesign.jmx) in Apache JMeter to try a pre-configured Thread Group with the **A2A Protocol Sampler** and **A2A Workflow Listener**.
 
 ## Project Structure
 
@@ -35,7 +49,3 @@ An Apache JMeter plugin built with Maven for functional and load testing of **Ag
 mvn clean package
 cp target/jmeter-a2a-plugin-1.0.0.jar $JMETER_HOME/lib/ext/
 ```
-
-Restart Apache JMeter, then add:
-- **Sampler → A2A Protocol Sampler**
-- **Listener → A2A Workflow Listener**
