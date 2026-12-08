@@ -22,12 +22,12 @@ An Apache JMeter plugin built with Maven for functional and load testing of **Ag
 - **A2A Workflow Listener:** Displays per-stage timings (`Agent Card`, `Send Message`, `Task Extract`, `Task Polling`, `Total Workflow`), `Polls`, `Task State`, and `Outcome` with `N/A` for skipped stages.## Screenshots
 
 ### A2A Protocol Sampler
-![Import Options](sample/samplerimage.png)
+![Import Options](sample/Code_Generated_Image.png)
 
 ### A2A Workflow Listener
+
 ![Import Options](sample/Code_Generated_Image2.png)
 
-![Import Options](sample/Code_Generated_Image3.png)
 
 ### Mock Async A2A Agent Run
 
