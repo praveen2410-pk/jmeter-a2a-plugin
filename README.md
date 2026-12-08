@@ -24,10 +24,12 @@ An Apache JMeter plugin built with Maven for functional, load, and performance t
 ## Screenshots
 
 ### A2A Protocol Sampler
-[sample/Code_Generated_Image.png]
+
+![Import Options](sample/Code_Generated_Image.png)
 
 ### A2A Workflow Listener
-[sample/Code_Generated_Image2.png]
+
+![Import Options](sample/Code_Generated_Image2.png)
 
 ## Sample Test Plan & Mock Agent
 
