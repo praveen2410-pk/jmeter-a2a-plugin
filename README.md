@@ -25,9 +25,9 @@ An Apache JMeter plugin built with Maven for functional and load testing of **Ag
 ![Import Options](sample/samplerimage.png)
 
 ### A2A Workflow Listener
-![Import Options](sample/samplerimage2.png)
+![Import Options](sample/Code_Generated_Image2.png)
 
-![Import Options](sample/samplerimage3.png)
+![Import Options](sample/Code_Generated_Image3.png)
 
 ### Mock Async A2A Agent Run
 
