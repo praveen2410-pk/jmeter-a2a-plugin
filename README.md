@@ -21,6 +21,8 @@ An Apache JMeter plugin built with Maven for functional, load, and performance t
 - **View Results Tree Integration:** Populates full request/response payloads and attaches individual HTTP Sub-Results (`AC - Agent Card Discovery`, `SM - SendMessage`, `TT - GetTask Poll #N`).
 - **A2A Workflow Listener:** Displays per-stage timings (`Agent Card`, `Send Message`, `Task Extract`, `Task Polling`, `Total Workflow`), `Polls`, `Task State`, and `Outcome` with `N/A` for skipped stages.
 
+![Import Options](sample/A2A_flow.png)
+
 ## Screenshots
 
 ### A2A Protocol Sampler
