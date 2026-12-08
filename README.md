@@ -1,10 +1,9 @@
 # JMeter A2A Protocol Plugin
 
-[[https://img.shields.io/badge/Version-1.0.0-blue?style=flat-square]](CHANGELOG.md)
-[[https://img.shields.io/badge/Apache%20JMeter-5.6.3%2B-orange?style=flat-square]](https://jmeter.apache.org/)
-[[https://img.shields.io/badge/Java-17%2B-red?style=flat-square]](https://adoptium.net/)
-[[https://img.shields.io/badge/A2A%20Protocol-v1.0%20%7C%20v0.3-purple?style=flat-square]](https://a2a-protocol.org/)
-[[https://img.shields.io/badge/License-Apache%202.0-green?style=flat-square]](LICENSE)
+[![Version](https://img.shields.io/badge/version-1.0.0-blue.svg)](CHANGELOG.md)
+[![JMeter](https://img.shields.io/badge/Apache%20JMeter-5.6.3-orange.svg)](https://jmeter.apache.org/)
+[![Java](https://img.shields.io/badge/Java-17%2B-red.svg)](https://adoptium.net/)
+[![License](https://img.shields.io/badge/License-Apache%202.0-green.svg)](LICENSE)
 
 An Apache JMeter plugin built with Maven for functional, load, and performance testing of **Generative AI, LLM, and Agentic AI** systems using the **Agent2Agent (A2A)** protocol.
 
