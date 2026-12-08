@@ -1,0 +1,17 @@
+# Changelog
+
+All notable changes to this project will be documented in this file.
+
+## [1.0.0] - 2026-12-08
+
+### Added
+- `A2ASampler` and `A2ASamplerGui` supporting A2A v1.0 JSON-RPC 2.0 (`SendMessage` / `GetTask`), A2A v0.3 JSON-RPC 2.0 (`message/send` / `tasks/get`), and A2A v1.0 HTTP+JSON REST.
+- Conditional A2A workflow handling: Direct `Message` (no polling), Blocking `Task` (`COMPLETED` in `SendMessage`), and Async `Task` (`WORKING` / `SUBMITTED` polling via `GetTask`).
+- Task state normalization for both v0.3 and v1.0 (`TASK_STATE_*`) states, including `Interrupted` handling for `INPUT_REQUIRED` and `AUTH_REQUIRED`.
+- Agent Card caching with `Per Virtual User (Thread)`, `Global (All Users)`, and `Disabled` scopes, plus `supportedInterfaces` discovery and remote proxy localhost protection.
+- Full **View Results Tree** request/response trace and per-step HTTP Sub-Results (`AC`, `SM`, `TT - GetTask Poll #N`).
+- `A2AWorkflowListener` displaying full stage names, `Polls`, `Task State`, `Total Workflow (ms)`, `Outcome`, and `N/A` for skipped stages.
+- JUnit 5 test suite (`A2AResponseParserTest`).
+
+### Fixed
+- Deferred `addSubResult()` attachment until after `sampleEnd()` to prevent `ERROR o.a.j.s.SampleResult: sampleEnd called twice` in JMeter 5.6.3.

@@ -1,0 +1,41 @@
+# JMeter A2A Protocol Plugin
+
+[![Version](https://img.shields.io/badge/version-1.0.0-blue.svg)](CHANGELOG.md)
+[![JMeter](https://img.shields.io/badge/Apache%20JMeter-5.6.3-orange.svg)](https://jmeter.apache.org/)
+[![Java](https://img.shields.io/badge/Java-17%2B-red.svg)](https://adoptium.net/)
+[![License](https://img.shields.io/badge/License-Apache%202.0-green.svg)](LICENSE)
+
+An Apache JMeter plugin built with Maven for functional and load testing of **Agent-to-Agent (A2A)** AI endpoints.
+
+## Features
+
+- **Multi-Version A2A Protocol Support:**
+  - `A2A v1.0 JSON-RPC 2.0 (SendMessage, GetTask)` with `A2A-Version: 1.0` header and `ROLE_USER`
+  - `A2A v0.3 JSON-RPC 2.0 (message/send, tasks/get)`
+  - `A2A v1.0 HTTP+JSON REST (/v1/message:send, /v1/tasks/{id})`
+- **Adaptive A2A Workflow:**
+  - **Agent Card Discovery (AC):** Fetches `/.well-known/agent-card.json` (or custom path) with `Per Virtual User (Thread)`, `Global (All Users)`, or `Disabled` caching.
+  - **Send Message (SM):** Sends the prompt and inspects whether the agent returns a direct `Message` or a `Task`.
+  - **Conditional Task Extract (TA) & Task Polling (TT):** Skips polling (`N/A`) for direct `Message` responses and already-terminal `Task` responses; polls `GetTask` only for `WORKING` or `SUBMITTED` tasks.
+  - **Workflow Result (WF):** Reports `Success`, `Failure`, or `Interrupted` (`INPUT_REQUIRED` / `AUTH_REQUIRED`), and maps total workflow time directly to JMeter's sample load time.
+- **View Results Tree Integration:** Populates full request/response payloads and attaches individual HTTP Sub-Results (`AC - Agent Card Discovery`, `SM - SendMessage`, `TT - GetTask Poll #N`).
+- **A2A Workflow Listener:** Displays per-stage timings (`Agent Card`, `Send Message`, `Task Extract`, `Task Polling`, `Total Workflow`), `Polls`, `Task State`, and `Outcome` with `N/A` for skipped stages.
+
+## Project Structure
+
+- `pom.xml` — Maven build definition (Java 17, JMeter 5.6.3)
+- `src/main/java/com/a2a/jmeter/model/` — Protocol profiles, task state normalization, and JSON-RPC/REST response parser
+- `src/main/java/com/a2a/jmeter/sampler/` — `A2ASampler`, `A2ASamplerGui`, and `A2ASampleResult`
+- `src/main/java/com/a2a/jmeter/listener/` — `A2AWorkflowListener`
+- `src/test/java/com/a2a/jmeter/model/` — JUnit 5 unit tests
+
+## Build & Installation
+
+```bash
+mvn clean package
+cp target/jmeter-a2a-plugin-1.0.0.jar $JMETER_HOME/lib/ext/
+```
+
+Restart Apache JMeter, then add:
+- **Sampler → A2A Protocol Sampler**
+- **Listener → A2A Workflow Listener**
