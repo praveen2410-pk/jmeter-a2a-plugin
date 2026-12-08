@@ -1,11 +1,11 @@
 # JMeter A2A Protocol Plugin
 
-[![Version](https://img.shields.io/badge/version-1.0.0-blue.svg)](CHANGELOG.md)
-[![JMeter](https://img.shields.io/badge/Apache%20JMeter-5.6.3-orange.svg)](https://jmeter.apache.org/)
-[![Java](https://img.shields.io/badge/Java-17%2B-red.svg)](https://adoptium.net/)
-[![License](https://img.shields.io/badge/License-Apache%202.0-green.svg)](LICENSE)
+[[https://img.shields.io/badge/version-1.0.0-blue.svg]](CHANGELOG.md)
+[[https://img.shields.io/badge/Apache%20JMeter-5.6.3-orange.svg]](https://jmeter.apache.org/)
+[[https://img.shields.io/badge/Java-17%2B-red.svg]](https://adoptium.net/)
+[[https://img.shields.io/badge/License-Apache%202.0-green.svg]](LICENSE)
 
-An Apache JMeter plugin built with Maven for functional and load testing of **Agent-to-Agent (A2A)** AI endpoints.
+An Apache JMeter plugin built with Maven for functional, load, and performance testing of **Generative AI, LLM, and Agentic AI** systems using the **Agent2Agent (A2A)** protocol.
 
 ## Features
 
@@ -19,23 +19,19 @@ An Apache JMeter plugin built with Maven for functional and load testing of **Ag
   - **Conditional Task Extract (TA) & Task Polling (TT):** Skips polling (`N/A`) for direct `Message` responses and already-terminal `Task` responses; polls `GetTask` only for `WORKING` or `SUBMITTED` tasks.
   - **Workflow Result (WF):** Reports `Success`, `Failure`, or `Interrupted` (`INPUT_REQUIRED` / `AUTH_REQUIRED`), and maps total workflow time directly to JMeter's sample load time.
 - **View Results Tree Integration:** Populates full request/response payloads and attaches individual HTTP Sub-Results (`AC - Agent Card Discovery`, `SM - SendMessage`, `TT - GetTask Poll #N`).
-- **A2A Workflow Listener:** Displays per-stage timings (`Agent Card`, `Send Message`, `Task Extract`, `Task Polling`, `Total Workflow`), `Polls`, `Task State`, and `Outcome` with `N/A` for skipped stages.## Screenshots
+- **A2A Workflow Listener:** Displays per-stage timings (`Agent Card`, `Send Message`, `Task Extract`, `Task Polling`, `Total Workflow`), `Polls`, `Task State`, and `Outcome` with `N/A` for skipped stages.
+
+## Screenshots
 
 ### A2A Protocol Sampler
-![Import Options](sample/Code_Generated_Image.png)
+[sample/Code_Generated_Image.png]
 
 ### A2A Workflow Listener
+[sample/Code_Generated_Image2.png]
 
-![Import Options](sample/Code_Generated_Image2.png)
+## Sample Test Plan & Mock Agent
 
-
-### Mock Async A2A Agent Run
-
-run the mock server https://github.com/a2aproject/a2a-samples use this refe  ![Import Options](sample/agentrunmock.png)
-
-## Sample Test Plan
-
-Open [`sample/sampledesign.jmx`](sample/sampledesign.jmx) in Apache JMeter to try a pre-configured Thread Group with the **A2A Protocol Sampler** and **A2A Workflow Listener**.
+Run any sample agent from the official [a2aproject/a2a-samples](https://github.com/a2aproject/a2a-samples) repository, then open [`sample/sampledesign.jmx`](sample/sampledesign.jmx) in Apache JMeter to try a pre-configured Thread Group with the **A2A Protocol Sampler** and **A2A Workflow Listener**.
 
 ## Project Structure
 
@@ -50,4 +46,3 @@ Open [`sample/sampledesign.jmx`](sample/sampledesign.jmx) in Apache JMeter to tr
 ```bash
 mvn clean package
 cp target/jmeter-a2a-plugin-1.0.0.jar $JMETER_HOME/lib/ext/
-```
