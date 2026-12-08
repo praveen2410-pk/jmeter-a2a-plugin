@@ -5,7 +5,7 @@
 [![Java](https://img.shields.io/badge/Java-17%2B-red.svg)](https://adoptium.net/)
 [![License](https://img.shields.io/badge/License-Apache%202.0-green.svg)](LICENSE)
 
-An Apache JMeter plugin built with Maven for functional and load testing of **Agent-to-Agent (A2A)** AI endpoints.
+An Apache JMeter plugin built with Maven for functional, load, and performance testing of **Generative AI, LLM, and Agentic AI** systems using the **Agent2Agent (A2A)** protocol.
 
 ## Features
 
@@ -21,6 +21,20 @@ An Apache JMeter plugin built with Maven for functional and load testing of **Ag
 - **View Results Tree Integration:** Populates full request/response payloads and attaches individual HTTP Sub-Results (`AC - Agent Card Discovery`, `SM - SendMessage`, `TT - GetTask Poll #N`).
 - **A2A Workflow Listener:** Displays per-stage timings (`Agent Card`, `Send Message`, `Task Extract`, `Task Polling`, `Total Workflow`), `Polls`, `Task State`, and `Outcome` with `N/A` for skipped stages.
 
+## Screenshots
+
+### A2A Protocol Sampler
+
+![Import Options](sample/Code_Generated_Image.png)
+
+### A2A Workflow Listener
+
+![Import Options](sample/Code_Generated_Image2.png)
+
+## Sample Test Plan & Mock Agent
+
+Run any sample agent from the official [a2aproject/a2a-samples](https://github.com/a2aproject/a2a-samples) repository, then open [`sample/sampledesign.jmx`](sample/sampledesign.jmx) in Apache JMeter to try a pre-configured Thread Group with the **A2A Protocol Sampler** and **A2A Workflow Listener**.
+
 ## Project Structure
 
 - `pom.xml` — Maven build definition (Java 17, JMeter 5.6.3)
@@ -34,8 +48,3 @@ An Apache JMeter plugin built with Maven for functional and load testing of **Ag
 ```bash
 mvn clean package
 cp target/jmeter-a2a-plugin-1.0.0.jar $JMETER_HOME/lib/ext/
-```
-
-Restart Apache JMeter, then add:
-- **Sampler → A2A Protocol Sampler**
-- **Listener → A2A Workflow Listener**
