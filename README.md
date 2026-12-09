@@ -7,21 +7,27 @@
 
 An Apache JMeter plugin built with Maven for functional, load, and performance testing of **Generative AI, LLM, and Agentic AI** systems using the **Agent2Agent (A2A)** protocol.
 
-## Features
+### Features
 
-- **Multi-Version A2A Protocol Support:**
-  - `A2A v1.0 JSON-RPC 2.0 (SendMessage, GetTask)` with `A2A-Version: 1.0` header and `ROLE_USER`
-  - `A2A v0.3 JSON-RPC 2.0 (message/send, tasks/get)`
-  - `A2A v1.0 HTTP+JSON REST (/v1/message:send, /v1/tasks/{id})`
-- **Adaptive A2A Workflow:**
-  - **Agent Card Discovery (AC):** Fetches `/.well-known/agent-card.json` (or custom path) with `Per Virtual User (Thread)`, `Global (All Users)`, or `Disabled` caching.
-  - **Send Message (SM):** Sends the prompt and inspects whether the agent returns a direct `Message` or a `Task`.
-  - **Conditional Task Extract (TA) & Task Polling (TT):** Skips polling (`N/A`) for direct `Message` responses and already-terminal `Task` responses; polls `GetTask` only for `WORKING` or `SUBMITTED` tasks.
-  - **Workflow Result (WF):** Reports `Success`, `Failure`, or `Interrupted` (`INPUT_REQUIRED` / `AUTH_REQUIRED`), and maps total workflow time directly to JMeter's sample load time.
-- **View Results Tree Integration:** Populates full request/response payloads and attaches individual HTTP Sub-Results (`AC - Agent Card Discovery`, `SM - SendMessage`, `TT - GetTask Poll #N`).
-- **A2A Workflow Listener:** Displays per-stage timings (`Agent Card`, `Send Message`, `Task Extract`, `Task Polling`, `Total Workflow`), `Polls`, `Task State`, and `Outcome` with `N/A` for skipped stages.
+- **Supports multiple A2A protocol versions**
+  - A2A v1.0 JSON-RPC 2.0 (`SendMessage`, `GetTask`) using the `A2A-Version: 1.0` header and `ROLE_USER`
+  - A2A v0.3 JSON-RPC 2.0 (`message/send`, `tasks/get`)
+  - A2A v1.0 REST (`/v1/message:send`, `/v1/tasks/{id}`)
 
-## Screenshots
+- **Handles the full A2A flow automatically**
+  - Fetches the agent card from `/.well-known/agent-card.json` (or a custom path) with optional caching per virtual user, globally across all users or turned off.
+  - Sends your prompt and checks whether the agent replies directly with a `Message` or starts a `Task`.
+  - Polls `GetTask` only when a task is still `WORKING` or `SUBMITTED`, and skips polling (`N/A`) for direct messages or already completed tasks.
+  - Marks each run as `Success`, `Failure`, or `Interrupted` (`INPUT_REQUIRED` / `AUTH_REQUIRED`) and records the total workflow time as JMeter's sample load time.
+
+- **Works with View Results Tree**
+  Logs the full request and response payloads and attaches each HTTP call as a sub-result (`AC - Agent Card Discovery`, `SM - SendMessage`, `TT - GetTask Poll #N`) so you can inspect every step.
+
+- **Built-in A2A Workflow Listener**
+  Shows per-stage timings (`Agent Card`, `Send Message`, `Task Extract`, `Task Polling`, `Total Workflow`), poll count, task state, and final outcome, with `N/A` shown for any skipped stage.
+
+Reference: https://codelabs.developers.google.com/intro-a2a-purchasing-concierge
+![Import Options](sample/A2A_flow.png)
 
 ### A2A Protocol Sampler
 
@@ -34,6 +40,13 @@ An Apache JMeter plugin built with Maven for functional, load, and performance t
 ## Sample Test Plan & Mock Agent
 
 Run any sample agent from the official [a2aproject/a2a-samples](https://github.com/a2aproject/a2a-samples) repository, then open [`sample/sampledesign.jmx`](sample/sampledesign.jmx) in Apache JMeter to try a pre-configured Thread Group with the **A2A Protocol Sampler** and **A2A Workflow Listener**.
+
+### Sample Test Results (A2A Workflow Listener)
+
+| # | Sampler | Protocol | Response Type | Agent Card (ms) | Send Message (ms) | Task Extract (ms) | Task Polling (ms) | Polls | Task State | Total Workflow (ms) | Outcome |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | A2A Protocol Sampler | JSON_RPC_V1_0 | Blocking Task | 3190 ms | 137 ms | 0 ms | N/A | N/A | COMPLETED | 3328 ms | Success |
+| 2 | A2A Protocol Sampler | JSON_RPC_V1_0 | Async Task | 3275 ms | 176 ms | 0 ms | 1905 ms | 3 | COMPLETED | 5358 ms | Success |
 
 ## Project Structure
 
