@@ -94,10 +94,10 @@ public class A2AResponseParser {
                     : result;
 
             if (taskNode.has("id") && taskNode.has("status")) {
-                String taskId = taskNode.get("id").asText();
+                String taskId = optionalText(taskNode, "id", null);
                 String contextId = optionalText(taskNode, "contextId", optionalText(result, "contextId", null));
                 JsonNode statusNode = taskNode.get("status");
-                String stateRaw = statusNode.has("state") ? statusNode.get("state").asText() : "";
+                String stateRaw = optionalText(statusNode, "state", "");
                 A2ATaskState state = A2ATaskState.fromString(stateRaw);
                 String text = extractTaskText(taskNode, statusNode);
                 return new A2AResponse(A2AResponse.ResponseType.TASK, taskId, contextId, state, text, null);

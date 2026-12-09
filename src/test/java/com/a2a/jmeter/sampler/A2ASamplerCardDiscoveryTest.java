@@ -4,6 +4,9 @@ import com.a2a.jmeter.model.A2AProtocolProfile;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class A2ASamplerCardDiscoveryTest {
 
@@ -48,5 +51,29 @@ class A2ASamplerCardDiscoveryTest {
 
         assertEquals("https://proxy.example.com/rpc",
                 A2ASampler.extractRpcUrlFromAgentCard("https://proxy.example.com", cardJson, A2AProtocolProfile.HTTP_REST_V1));
+    }
+
+    @Test
+    void inspectsStreamingCapabilityAndRespectsNonBlockingPollingOverride() {
+        String streamingCard = """
+                {
+                  "name": "Streaming Agent",
+                  "supportedInterfaces": [
+                    { "url": "https://agent.example.com/rpc", "protocolBinding": "JSONRPC", "protocolVersion": "1.0" }
+                  ],
+                  "capabilities": { "streaming": true }
+                }
+                """;
+        A2ASampler.AgentCardInfo info = A2ASampler.inspectAgentCard(
+                "https://agent.example.com", streamingCard, A2AProtocolProfile.JSON_RPC_V1_0, "https://agent.example.com/");
+        assertTrue(info.streamingSupported());
+        assertEquals("https://agent.example.com/rpc", info.rpcUrl());
+        assertTrue(A2ASampler.shouldUseStreaming(false, false, info));
+        // Checking Non-blocking (returnImmediately=true) forces SendMessage + GetTask polling
+        assertFalse(A2ASampler.shouldUseStreaming(true, false, info));
+
+        A2ASampler.AgentCardInfo decoded = A2ASampler.AgentCardInfo.decode(info.encode());
+        assertNotNull(decoded);
+        assertEquals(info, decoded);
     }
 }

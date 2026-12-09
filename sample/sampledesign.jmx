@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <jmeterTestPlan version="1.2" properties="5.0" jmeter="5.6.3">
   <hashTree>
-    <TestPlan guiclass="TestPlanGui" testclass="TestPlan" testname="Test Plan">
+    <TestPlan guiclass="TestPlanGui" testclass="TestPlan" testname="A2A Sample Test Plan">
       <elementProp name="TestPlan.user_defined_variables" elementType="Arguments" guiclass="ArgumentsPanel" testclass="Arguments" testname="User Defined Variables">
         <collectionProp name="Arguments.arguments"/>
       </elementProp>
@@ -15,26 +15,64 @@
         <boolProp name="ThreadGroup.same_user_on_next_iteration">true</boolProp>
         <stringProp name="ThreadGroup.on_sample_error">continue</stringProp>
         <elementProp name="ThreadGroup.main_controller" elementType="LoopController" guiclass="LoopControlPanel" testclass="LoopController" testname="Loop Controller">
-          <stringProp name="LoopController.loops">1</stringProp>
+          <stringProp name="LoopController.loops">2</stringProp>
           <boolProp name="LoopController.continue_forever">false</boolProp>
         </elementProp>
       </ThreadGroup>
       <hashTree>
-        <com.a2a.jmeter.sampler.A2ASampler guiclass="com.a2a.jmeter.sampler.A2ASamplerGui" testclass="com.a2a.jmeter.sampler.A2ASampler" testname="A2A Protocol Sampler">
-          <stringProp name="A2ASampler.baseUrl">http://localhost:8080</stringProp>
+        <com.a2a.jmeter.sampler.A2ASampler guiclass="com.a2a.jmeter.sampler.A2ASamplerGui" testclass="com.a2a.jmeter.sampler.A2ASampler" testname="A2A Streaming (SSE)" enabled="true">
+          <stringProp name="A2ASampler.protocolProfile">A2A v1.0 JSON-RPC 2.0 (SendMessage, GetTask)</stringProp>
+          <stringProp name="A2ASampler.baseUrl">http://127.0.0.1:8080</stringProp>
           <stringProp name="A2ASampler.agentCardPath">/.well-known/agent-card.json</stringProp>
+          <stringProp name="A2ASampler.cacheScope">Per Virtual User (Thread)</stringProp>
           <stringProp name="A2ASampler.rpcPath">/</stringProp>
-          <stringProp name="A2ASampler.promptText">hi</stringProp>
+          <stringProp name="A2ASampler.promptText">Stream a concise A2A response</stringProp>
+          <stringProp name="A2ASampler.contextId"></stringProp>
+          <stringProp name="A2ASampler.taskId"></stringProp>
           <boolProp name="A2ASampler.returnImmediately">false</boolProp>
-          <stringProp name="A2ASampler.pollIntervalMs">500</stringProp>
-          <stringProp name="A2ASampler.taskTimeoutMs">30000</stringProp>
+          <stringProp name="A2ASampler.pollIntervalMs">150</stringProp>
+          <stringProp name="A2ASampler.taskTimeoutMs">10000</stringProp>
           <stringProp name="A2ASampler.expectedSubstring"></stringProp>
           <stringProp name="A2ASampler.bearerToken"></stringProp>
-          <stringProp name="A2ASampler.protocolProfile">A2A v1.0 JSON-RPC 2.0 (SendMessage, GetTask)</stringProp>
-          <stringProp name="A2ASampler.cacheScope">Per Virtual User (Thread)</stringProp>
+          <stringProp name="A2ASampler.customHeaders">X-API-Key: test-123
+X-Tenant-Id: qa-team</stringProp>
         </com.a2a.jmeter.sampler.A2ASampler>
         <hashTree/>
-        <ResultCollector guiclass="com.a2a.jmeter.listener.A2AWorkflowListener" testclass="ResultCollector" testname="A2A Workflow Listener">
+        <com.a2a.jmeter.sampler.A2ASampler guiclass="com.a2a.jmeter.sampler.A2ASamplerGui" testclass="com.a2a.jmeter.sampler.A2ASampler" testname="A2A Multi-Turn (Sync)" enabled="true">
+          <stringProp name="A2ASampler.protocolProfile">A2A v1.0 JSON-RPC 2.0 (SendMessage, GetTask)</stringProp>
+          <stringProp name="A2ASampler.baseUrl">http://127.0.0.1:8080</stringProp>
+          <stringProp name="A2ASampler.agentCardPath">/.well-known/agent-card-sync.json</stringProp>
+          <stringProp name="A2ASampler.cacheScope">Per Virtual User (Thread)</stringProp>
+          <stringProp name="A2ASampler.rpcPath">/</stringProp>
+          <stringProp name="A2ASampler.promptText">Follow up in same context</stringProp>
+          <stringProp name="A2ASampler.contextId">${A2A_CONTEXT_ID}</stringProp>
+          <stringProp name="A2ASampler.taskId"></stringProp>
+          <boolProp name="A2ASampler.returnImmediately">false</boolProp>
+          <stringProp name="A2ASampler.pollIntervalMs">150</stringProp>
+          <stringProp name="A2ASampler.taskTimeoutMs">10000</stringProp>
+          <stringProp name="A2ASampler.expectedSubstring"></stringProp>
+          <stringProp name="A2ASampler.bearerToken"></stringProp>
+          <stringProp name="A2ASampler.customHeaders">X-API-Key: test-123</stringProp>
+        </com.a2a.jmeter.sampler.A2ASampler>
+        <hashTree/>
+        <com.a2a.jmeter.sampler.A2ASampler guiclass="com.a2a.jmeter.sampler.A2ASamplerGui" testclass="com.a2a.jmeter.sampler.A2ASampler" testname="A2A Async Task (Polling)" enabled="true">
+          <stringProp name="A2ASampler.protocolProfile">A2A v1.0 JSON-RPC 2.0 (SendMessage, GetTask)</stringProp>
+          <stringProp name="A2ASampler.baseUrl">http://127.0.0.1:8080</stringProp>
+          <stringProp name="A2ASampler.agentCardPath">/.well-known/agent-card.json</stringProp>
+          <stringProp name="A2ASampler.cacheScope">Per Virtual User (Thread)</stringProp>
+          <stringProp name="A2ASampler.rpcPath">/</stringProp>
+          <stringProp name="A2ASampler.promptText">async-test</stringProp>
+          <stringProp name="A2ASampler.contextId">${A2A_CONTEXT_ID}</stringProp>
+          <stringProp name="A2ASampler.taskId"></stringProp>
+          <boolProp name="A2ASampler.returnImmediately">true</boolProp>
+          <stringProp name="A2ASampler.pollIntervalMs">150</stringProp>
+          <stringProp name="A2ASampler.taskTimeoutMs">10000</stringProp>
+          <stringProp name="A2ASampler.expectedSubstring"></stringProp>
+          <stringProp name="A2ASampler.bearerToken"></stringProp>
+          <stringProp name="A2ASampler.customHeaders">X-API-Key: test-123</stringProp>
+        </com.a2a.jmeter.sampler.A2ASampler>
+        <hashTree/>
+        <com.a2a.jmeter.listener.A2AWorkflowCollector guiclass="com.a2a.jmeter.listener.A2AWorkflowListener" testclass="com.a2a.jmeter.listener.A2AWorkflowCollector" testname="A2A Workflow Listener">
           <boolProp name="ResultCollector.error_logging">false</boolProp>
           <objProp>
             <name>saveConfig</name>
@@ -69,7 +107,8 @@
             </value>
           </objProp>
           <stringProp name="filename"></stringProp>
-        </ResultCollector>
+          <stringProp name="A2AWorkflowListener.stageCsvFile"></stringProp>
+        </com.a2a.jmeter.listener.A2AWorkflowCollector>
         <hashTree/>
         <ResultCollector guiclass="ViewResultsFullVisualizer" testclass="ResultCollector" testname="View Results Tree">
           <boolProp name="ResultCollector.error_logging">false</boolProp>

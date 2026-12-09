@@ -1,6 +1,6 @@
 # JMeter A2A Protocol Plugin
 
-[![Version](https://img.shields.io/badge/version-1.0.2-blue.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.1.0-blue.svg)](CHANGELOG.md)
 [![JMeter](https://img.shields.io/badge/Apache%20JMeter-5.6.3-orange.svg)](https://jmeter.apache.org/)
 [![Java](https://img.shields.io/badge/Java-17%2B-red.svg)](https://adoptium.net/)
 [![License](https://img.shields.io/badge/License-Apache%202.0-green.svg)](LICENSE)
@@ -15,20 +15,19 @@ An Apache JMeter plugin built with Maven for functional, load, and performance t
   - A2A v1.0 REST (`/v1/message:send`, `/v1/message:stream`, `/v1/tasks/{id}`)
 
 - **Handles the full A2A flow automatically**
-  - Fetches the agent card from `/.well-known/agent-card.json` (or a custom path) with `supportedInterfaces` binding matching and optional caching per virtual user, globally across all users or turned off.
-  - Sends your prompt (or continues a conversation via `Context ID` / `Task ID`), checks whether the agent replies directly with a `Message` or starts a `Task`, or streams responses via SSE (`SendStreamingMessage`) with **TTFT (Time To First Token/Event)** measurement.
-  - Exports `A2A_CONTEXT_ID`, `A2A_TASK_ID`, `A2A_TASK_STATE`, `A2A_RESPONSE_TEXT`, and stage timings to JMeter variables for multi-turn correlation.
-  - Polls `GetTask` only when a task is still `WORKING` or `SUBMITTED`, and skips polling (`N/A`) for direct messages, completed tasks, or SSE streams.
+  - Fetches the agent card from `/.well-known/agent-card.json` (or a custom path) with `supportedInterfaces` binding matching, `capabilities.streaming` detection, and optional caching per virtual user, globally across all users, or turned off.
+  - Automatically streams via `SendStreamingMessage` (SSE + **TTFT** and Stream End timings) when the Agent Card advertises `capabilities.streaming: true`, or sends `SendMessage` (handling direct `Message`, `Blocking Task`, and `Async Task` polling automatically—plus automatic fallback to `GetTask` polling when `Non-blocking` is checked or an SSE stream returns a non-terminal `WORKING` task).
+  - Exports `A2A_CONTEXT_ID`, `A2A_TASK_ID`, `A2A_TASK_STATE`, `A2A_RESPONSE_TEXT`, and stage timings to JMeter variables for multi-turn correlation (`Context ID` / `Task ID` under the **Advanced** tab).
   - Marks each run as `Success`, `Failure`, or `Interrupted` (`INPUT_REQUIRED` / `AUTH_REQUIRED`) and records the total workflow time as JMeter's sample load time.
 
-- **Shared Defaults & Custom Auth Headers**
-  - **A2A Agent Defaults** config element shares Base URL, Protocol, Cache Scope, Polling Timeouts, Bearer Token, and Custom Headers (`X-API-Key`, tenant headers, or custom `Authorization`) across samplers.
+- **Custom Auth & Request Headers**
+  - Supports Bearer tokens (Basic tab) as well as custom headers (`X-API-Key`, tenant headers, or custom `Authorization` schemes) under the sampler's **Advanced** tab.
 
 - **Works with View Results Tree & Headless CI/CD**
   Logs the full request and response payloads and attaches each HTTP/SSE call as a sub-result (`AC - Agent Card Discovery`, `SM - SendMessage`, `SM - SendStreamingMessage (SSE)`, `TT - GetTask Poll #N`). In headless `jmeter -n` runs, export stage CSV metrics via the listener's Stage Metrics CSV path or `-Ja2a.metrics.csv=stages.csv`.
 
 - **Built-in A2A Workflow Listener**
-  Shows per-stage timings (`Agent Card`, `Send Message`, `TTFT`, `Task Extract`, `Task Polling`, `Total Workflow`), poll count, task state, and final outcome, with `N/A` shown for any skipped stage and CSV export support.
+  Shows per-stage timings (`Agent Card`, `Send Message`, `TTFT`, `Task Extract`, `Task Polling`, `Total Workflow`), poll count, task state, and final outcome, with `N/A` shown for any skipped stage, `.jtl` reload stage reconstruction (collapsing `AC`/`SM`/`TT` sub-results back into their parent row), and CSV export support.
 
 Reference: https://codelabs.developers.google.com/intro-a2a-purchasing-concierge
 ![Import Options](sample/A2A_flow.png)
@@ -41,9 +40,9 @@ Reference: https://codelabs.developers.google.com/intro-a2a-purchasing-concierge
 
 ![Import Options](sample/Code_Generated_Image2.png)
 
-## Sample Test Plan & Mock Agent
+## Sample Test Plan & Results
 
-Run any sample agent from the official [a2aproject/a2a-samples](https://github.com/a2aproject/a2a-samples) repository, then open [`sample/sampledesign.jmx`](sample/sampledesign.jmx) in Apache JMeter to try a pre-configured Thread Group with the **A2A Protocol Sampler** and **A2A Workflow Listener**.
+Run any sample agent from the official [a2aproject/a2a-samples](https://github.com/a2aproject/a2a-samples) repository, then open [`sample/sampledesign.jmx`](sample/sampledesign.jmx) in Apache JMeter to try a pre-configured Thread Group covering SSE streaming, multi-turn `contextId` correlation, custom headers, and `GetTask` polling, with sample outputs in [`sample/sample-results.jtl`](sample/sample-results.jtl) and [`sample/sample-stage-metrics.csv`](sample/sample-stage-metrics.csv).
 
 ### Sample Test Results (A2A Workflow Listener)
 
@@ -56,15 +55,14 @@ Run any sample agent from the official [a2aproject/a2a-samples](https://github.c
 ## Project Structure
 
 - `pom.xml` — Maven build definition (Java 17, JMeter 5.6.3)
-- `src/main/java/com/a2a/jmeter/config/` — `A2AConfigElement` and `A2AConfigGui` (`A2A Agent Defaults`)
 - `src/main/java/com/a2a/jmeter/model/` — Protocol profiles, task state normalization, and JSON-RPC/REST/SSE response parser
 - `src/main/java/com/a2a/jmeter/sampler/` — `A2ASampler`, `A2ASamplerGui`, and `A2ASampleResult`
 - `src/main/java/com/a2a/jmeter/listener/` — `A2AWorkflowListener`, `A2AWorkflowCollector`, and `A2ACsvExporter`
-- `src/test/java/com/a2a/jmeter/` — JUnit 5 unit tests (`config`, `model`, `sampler`, and `listener`)
+- `src/test/java/com/a2a/jmeter/` — JUnit 5 unit tests (`model`, `sampler`, and `listener`)
 
 ## Build & Installation
 
 ```bash
 mvn clean package
-cp target/jmeter-a2a-plugin-1.0.2.jar $JMETER_HOME/lib/ext/
+cp target/jmeter-a2a-plugin-1.1.0.jar $JMETER_HOME/lib/ext/
 ```

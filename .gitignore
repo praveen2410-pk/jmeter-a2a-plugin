@@ -8,6 +8,7 @@ release.properties
 
 # JMeter outputs
 *.jtl
+!sample/*.jtl
 *.log
 jmeter.log
 

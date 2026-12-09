@@ -85,5 +85,11 @@ class A2AResponseParserTest {
         assertEquals("task-42", ev.getTaskId());
         assertEquals("ctx-99", ev.getContextId());
         assertEquals("Hello ", ev.getTextChunk());
+
+        A2AResponse nullId = A2AResponseParser.parse("""
+                {"jsonrpc":"2.0","id":"1","result":{"id":null,"status":{"state":null}}}
+                """);
+        assertNull(nullId.getTaskId());
+        assertEquals(A2ATaskState.UNKNOWN, nullId.getTaskState());
     }
 }

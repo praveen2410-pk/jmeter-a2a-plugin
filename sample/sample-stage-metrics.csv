@@ -1,0 +1,7 @@
+timestamp,threadUser,loop,sampler,protocol,responseType,acMs,smMs,taMs,ttMs,ttftMs,polls,taskState,wfMs,outcome,contextId,taskId
+1796816045835,Thread Group 1-1,1,A2A Streaming (SSE),JSON_RPC_V1_0,SSE Stream,108,455,N/A,N/A,233,N/A,COMPLETED,595,Success,ctx-100,task-sse-1
+1796816046437,Thread Group 1-1,1,A2A Multi-Turn (Sync),JSON_RPC_V1_0,Blocking Task,2,2,0,N/A,N/A,N/A,COMPLETED,5,Success,ctx-100,task-sync
+1796816046443,Thread Group 1-1,1,A2A Async Task (Polling),JSON_RPC_V1_0,Async Task,0,3,0,313,N/A,2,COMPLETED,317,Success,ctx-100,task-28
+1796816046761,Thread Group 1-1,2,A2A Streaming (SSE),JSON_RPC_V1_0,SSE Stream,0,438,N/A,N/A,217,N/A,COMPLETED,438,Success,ctx-100,task-sse-1
+1796816047200,Thread Group 1-1,2,A2A Multi-Turn (Sync),JSON_RPC_V1_0,Blocking Task,0,2,0,N/A,N/A,N/A,COMPLETED,2,Success,ctx-100,task-sync
+1796816047204,Thread Group 1-1,2,A2A Async Task (Polling),JSON_RPC_V1_0,Async Task,0,2,0,326,N/A,2,COMPLETED,329,Success,ctx-100,task-29

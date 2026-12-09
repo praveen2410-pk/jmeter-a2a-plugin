@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.1.0] - 2026-12-09
+
+### Added
+- Automatic `SendStreamingMessage` SSE streaming when the Agent Card declares `capabilities.streaming: true`, with `GetTask` polling fallback when `Non-blocking` (`returnImmediately = true`) is checked or an SSE stream returns a non-terminal `WORKING` task.
+- Simplified 2-tab `A2ASamplerGui` (**Basic** and **Advanced**) with a medium resizable multi-line Prompt box (`-` / `+` height controls), removing the separate `A2A Agent Defaults` config element.
+- Included updated [`sample/sampledesign.jmx`](sample/sampledesign.jmx) and sample `.jtl` / `.csv` results in `sample/`.
+
+### Fixed
+- Reconstructed A2A rows in `A2AWorkflowListener` when reloading `.jtl` files: flattened sub-result rows (`AC - ...`, `SM - ...`, `TT - GetTask Poll #N`) now merge back into their parent sample row instead of appearing as separate `N/A` rows, restoring `Agent Card (ms)`, `Send Message (ms)`, `TTFT (ms)`, `Polls`, `Task Polling (ms)`, `Response Type`, `Task State`, `Protocol`, and `Outcome`.
+- Fixed `A2AWorkflowListener` always instantiating `A2AWorkflowCollector` as its test element model.
+- Added fast failure guard when a non-terminal task has no `id` for `GetTask` polling, recognized `artifactUpdate` (`lastChunk: true`) as a terminal SSE frame, cleared stale `A2A_TASK_ID` variables, prevented JSON `"null"` strings in `A2AResponseParser`, and stripped legacy `.jmx` sampler properties on save.
+
 ## [1.0.2] - 2026-12-09
 
 ### Added

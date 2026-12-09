@@ -5,7 +5,7 @@
 
     <groupId>com.a2a.jmeter</groupId>
     <artifactId>jmeter-a2a-plugin</artifactId>
-    <version>1.0.2</version>
+    <version>1.1.0</version>
     <packaging>jar</packaging>
 
     <name>JMeter A2A Protocol Plugin</name>
