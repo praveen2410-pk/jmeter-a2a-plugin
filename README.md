@@ -54,7 +54,7 @@ Run any sample agent from the official [a2aproject/a2a-samples](https://github.c
 - `src/main/java/com/a2a/jmeter/model/` — Protocol profiles, task state normalization, and JSON-RPC/REST response parser
 - `src/main/java/com/a2a/jmeter/sampler/` — `A2ASampler`, `A2ASamplerGui`, and `A2ASampleResult`
 - `src/main/java/com/a2a/jmeter/listener/` — `A2AWorkflowListener`
-- `src/test/java/com/a2a/jmeter/model/` — JUnit 5 unit tests
+- `src/test/java/com/a2a/jmeter/` — JUnit 5 unit tests (`model`, `sampler`, and `listener`)
 
 ## Build & Installation
 

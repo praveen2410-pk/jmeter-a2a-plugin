@@ -305,7 +305,7 @@ public class A2ASampler extends AbstractSampler implements TestStateListener {
         }
     }
 
-    private static void populateThreadMetadata(A2ASampleResult result) {
+    static void populateThreadMetadata(A2ASampleResult result) {
         JMeterContext context = JMeterContextService.getContext();
         if (context == null) return;
         if (context.getThread() != null && context.getThread().getThreadName() != null) {
