@@ -1,14 +1,12 @@
-# Release Notes — JMeter A2A Protocol Plugin v1.0.0
+# Release Notes — JMeter A2A Protocol Plugin v1.0.1
 
-**Release Date:** 2026-12-08  
+**Release Date:** 2026-12-09  
 **Compatibility:** Apache JMeter 5.6.3+ | Java 17+
 
-## Highlights
+## What's Fixed & Improved
 
-- **First Production Release (`1.0.0`):** Complete JMeter Sampler and Workflow Listener purpose-built for the Agent-to-Agent (A2A) protocol.
-- **No Forced `GetTask` Calls:** Automatically distinguishes direct `Message` responses from `Task` responses and polls only when a task is non-terminal (`WORKING` or `SUBMITTED`).
-- **A2A v1.0 & v0.3 Ready:** Switch protocol bindings from the sampler dropdown without editing scripts.
-- **Clean JMeter Diagnostics:** Full request/response inspection in **View Results Tree** and clear `N/A` stage reporting in **A2A Workflow Listener**.
+- **Thread & Loop Mapping (#2):** Added `Thread / User` and `Loop` columns to **A2A Workflow Listener** using the virtual user thread name and loop iteration captured by `A2ASampler`.
+- **Unit Tests:** Added `A2AWorkflowListenerTest` covering multi-user/loop rows, standard `SampleResult` fallback, and table clearing.
 
 ## Installation
 
@@ -16,5 +14,5 @@
    ```bash
    mvn clean package
    ```
-2. Copy `target/jmeter-a2a-plugin-1.0.0.jar` into `$JMETER_HOME/lib/ext/` (remove any earlier snapshot/dev JARs).
+2. Copy `target/jmeter-a2a-plugin-1.0.1.jar` into `$JMETER_HOME/lib/ext/` (remove any earlier `1.0.0` or snapshot JARs).
 3. Restart JMeter.

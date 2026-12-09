@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.0.1] - 2026-12-09
+
+### Fixed
+- Added `Thread / User` and `Loop` columns to `A2AWorkflowListener` for multi-user and multi-loop runs (#2).
+
+### Improved
+- Captured JMeter thread name and loop iteration in `A2ASampler` / `A2ASampleResult` and added `A2AWorkflowListenerTest`.
+
 ## [1.0.0] - 2026-12-08
 
 ### Added

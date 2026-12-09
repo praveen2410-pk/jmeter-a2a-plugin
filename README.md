@@ -1,6 +1,6 @@
 # JMeter A2A Protocol Plugin
 
-[![Version](https://img.shields.io/badge/version-1.0.0-blue.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.0.1-blue.svg)](CHANGELOG.md)
 [![JMeter](https://img.shields.io/badge/Apache%20JMeter-5.6.3-orange.svg)](https://jmeter.apache.org/)
 [![Java](https://img.shields.io/badge/Java-17%2B-red.svg)](https://adoptium.net/)
 [![License](https://img.shields.io/badge/License-Apache%202.0-green.svg)](LICENSE)
@@ -60,4 +60,5 @@ Run any sample agent from the official [a2aproject/a2a-samples](https://github.c
 
 ```bash
 mvn clean package
-cp target/jmeter-a2a-plugin-1.0.0.jar $JMETER_HOME/lib/ext/
+cp target/jmeter-a2a-plugin-1.0.1.jar $JMETER_HOME/lib/ext/
+```
