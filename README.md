@@ -62,3 +62,8 @@ Run any sample agent from the official [a2aproject/a2a-samples](https://github.c
 mvn clean package
 cp target/jmeter-a2a-plugin-1.0.1.jar $JMETER_HOME/lib/ext/
 ```
+
+## Contributors
+
+- **Praveen Kumar Mathiyazhagan** ([@praveen2410-pk](https://github.com/praveen2410-pk)) — Creator & Maintainer
+- **Google Gemini (Antigravity)** — AI Coding Assistant (Issue #2 thread/loop mapping fix & v1.0.1 release updates)
