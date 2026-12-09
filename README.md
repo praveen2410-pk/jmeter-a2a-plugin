@@ -7,6 +7,26 @@
 
 An Apache JMeter plugin built with Maven for functional, load, and performance testing of **Generative AI, LLM, and Agentic AI** systems using the **Agent2Agent (A2A)** protocol.
 
+### A2A Protocol Sampler
+
+![Import Options](sample/Code_Generated_Image.png)
+
+### A2A Workflow Listener
+
+![Import Options](sample/Code_Generated_Image2.png)
+
+## Sample Test Plan & Results
+
+Run any sample agent from the official [a2aproject/a2a-samples](https://github.com/a2aproject/a2a-samples) repository, then open [`sample/sampledesign.jmx`](sample/sampledesign.jmx) in Apache JMeter to try a pre-configured Thread Group covering SSE streaming, multi-turn `contextId` correlation, custom headers, and `GetTask` polling, with sample outputs in [`sample/sample-results.jtl`](sample/sample-results.jtl) and [`sample/sample-stage-metrics.csv`](sample/sample-stage-metrics.csv).
+
+### Sample Test Results (A2A Workflow Listener)
+
+| # | Thread / User | Loop | Sampler | Protocol | Response Type | Agent Card (ms) | Send Message (ms) | TTFT (ms) | Task Extract (ms) | Task Polling (ms) | Polls | Task State | Total Workflow (ms) | Outcome |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | Thread Group 1-1 | 1 | A2A Protocol Sampler | JSON_RPC_V1_0 | Blocking Task | 3190 ms | 137 ms | N/A | 0 ms | N/A | N/A | COMPLETED | 3328 ms | Success |
+| 2 | Thread Group 1-2 | 1 | A2A Protocol Sampler | JSON_RPC_V1_0 | Async Task | 3275 ms | 176 ms | N/A | 0 ms | 1905 ms | 3 | COMPLETED | 5358 ms | Success |
+| 3 | Thread Group 1-3 | 1 | A2A Protocol Sampler | JSON_RPC_V1_0 | SSE Stream | 0 ms (Cached) | 842 ms | 95 ms | N/A | N/A | N/A | COMPLETED | 842 ms | Success |
+
 ### Features
 
 - **Supports multiple A2A protocol versions**
@@ -32,25 +52,6 @@ An Apache JMeter plugin built with Maven for functional, load, and performance t
 Reference: https://codelabs.developers.google.com/intro-a2a-purchasing-concierge
 ![Import Options](sample/A2A_flow.png)
 
-### A2A Protocol Sampler
-
-![Import Options](sample/Code_Generated_Image.png)
-
-### A2A Workflow Listener
-
-![Import Options](sample/Code_Generated_Image2.png)
-
-## Sample Test Plan & Results
-
-Run any sample agent from the official [a2aproject/a2a-samples](https://github.com/a2aproject/a2a-samples) repository, then open [`sample/sampledesign.jmx`](sample/sampledesign.jmx) in Apache JMeter to try a pre-configured Thread Group covering SSE streaming, multi-turn `contextId` correlation, custom headers, and `GetTask` polling, with sample outputs in [`sample/sample-results.jtl`](sample/sample-results.jtl) and [`sample/sample-stage-metrics.csv`](sample/sample-stage-metrics.csv).
-
-### Sample Test Results (A2A Workflow Listener)
-
-| # | Thread / User | Loop | Sampler | Protocol | Response Type | Agent Card (ms) | Send Message (ms) | TTFT (ms) | Task Extract (ms) | Task Polling (ms) | Polls | Task State | Total Workflow (ms) | Outcome |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 1 | Thread Group 1-1 | 1 | A2A Protocol Sampler | JSON_RPC_V1_0 | Blocking Task | 3190 ms | 137 ms | N/A | 0 ms | N/A | N/A | COMPLETED | 3328 ms | Success |
-| 2 | Thread Group 1-2 | 1 | A2A Protocol Sampler | JSON_RPC_V1_0 | Async Task | 3275 ms | 176 ms | N/A | 0 ms | 1905 ms | 3 | COMPLETED | 5358 ms | Success |
-| 3 | Thread Group 1-3 | 1 | A2A Protocol Sampler | JSON_RPC_V1_0 | SSE Stream | 0 ms (Cached) | 842 ms | 95 ms | N/A | N/A | N/A | COMPLETED | 842 ms | Success |
 
 ## Project Structure
 
