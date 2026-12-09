@@ -44,10 +44,11 @@ class A2AWorkflowListenerTest {
         user2Loop1.setThreadName("Thread Group 1-2");
         user2Loop1.setIteration(2);
         user2Loop1.setProtocolUsed("JSON_RPC_V1_0");
-        user2Loop1.setResponseTypeLabel("Direct Message");
+        user2Loop1.setResponseTypeLabel("SSE Stream");
         user2Loop1.setAgentCardCached(true);
-        user2Loop1.setSmMs(30);
-        user2Loop1.setWfMs(30);
+        user2Loop1.setSmMs(320);
+        user2Loop1.setTtftMs(85);
+        user2Loop1.setWfMs(320);
         user2Loop1.setWorkflowOutcome(A2ASampleResult.WorkflowOutcome.SUCCESS);
 
         listener.add(user1Loop1);
@@ -58,16 +59,20 @@ class A2AWorkflowListenerTest {
         assertEquals(2, model.getRowCount());
         assertEquals("Thread / User", model.getColumnName(1));
         assertEquals("Loop", model.getColumnName(2));
+        assertEquals("TTFT (ms)", model.getColumnName(8));
 
         assertEquals(1, model.getValueAt(0, 0));
         assertEquals("Thread Group 1-1", model.getValueAt(0, 1));
         assertEquals(1, model.getValueAt(0, 2));
         assertEquals("A2A Protocol Sampler", model.getValueAt(0, 3));
+        assertEquals("N/A", model.getValueAt(0, 8));
 
         assertEquals(2, model.getValueAt(1, 0));
         assertEquals("Thread Group 1-2", model.getValueAt(1, 1));
         assertEquals(2, model.getValueAt(1, 2));
         assertEquals("0 ms (Cached)", model.getValueAt(1, 6));
+        assertEquals("85 ms", model.getValueAt(1, 8));
+        assertTrue(listener.getSummaryText().contains("Avg TTFT: 85 ms"));
     }
 
     @Test

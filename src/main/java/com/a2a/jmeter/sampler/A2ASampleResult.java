@@ -26,6 +26,7 @@ public class A2ASampleResult extends SampleResult {
     private long smMs = -1;
     private long taMs = -1;
     private long ttMs = -1;
+    private long ttftMs = -1;
     private long wfMs = 0;
     private int pollCount = 0;
     private boolean agentCardCached = false;
@@ -33,6 +34,7 @@ public class A2ASampleResult extends SampleResult {
     private String responseTypeLabel = "N/A";
     private WorkflowOutcome workflowOutcome = WorkflowOutcome.FAILURE;
     private String taskId;
+    private String contextId;
     private String finalTaskState = "N/A";
     private int iteration = 0;
 
@@ -47,6 +49,9 @@ public class A2ASampleResult extends SampleResult {
 
     public long getTtMs() { return ttMs; }
     public void setTtMs(long ttMs) { this.ttMs = ttMs; }
+
+    public long getTtftMs() { return ttftMs; }
+    public void setTtftMs(long ttftMs) { this.ttftMs = ttftMs; }
 
     public long getWfMs() { return wfMs; }
     public void setWfMs(long wfMs) { this.wfMs = wfMs; }
@@ -68,6 +73,9 @@ public class A2ASampleResult extends SampleResult {
 
     public String getTaskId() { return taskId; }
     public void setTaskId(String taskId) { this.taskId = taskId; }
+
+    public String getContextId() { return contextId; }
+    public void setContextId(String contextId) { this.contextId = contextId; }
 
     public String getFinalTaskState() { return finalTaskState; }
     public void setFinalTaskState(String finalTaskState) { this.finalTaskState = finalTaskState; }

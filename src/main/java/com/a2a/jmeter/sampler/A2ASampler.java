@@ -1,5 +1,7 @@
 package com.a2a.jmeter.sampler;
 
+import com.a2a.jmeter.config.A2AConfigElement;
+import com.a2a.jmeter.listener.A2ACsvExporter;
 import com.a2a.jmeter.model.A2AProtocolProfile;
 import com.a2a.jmeter.model.A2AResponse;
 import com.a2a.jmeter.model.A2AResponseParser;
@@ -8,14 +10,23 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import org.apache.jmeter.config.ConfigTestElement;
 import org.apache.jmeter.samplers.AbstractSampler;
 import org.apache.jmeter.samplers.Entry;
 import org.apache.jmeter.samplers.SampleResult;
+import org.apache.jmeter.testelement.TestElement;
 import org.apache.jmeter.testelement.TestStateListener;
 import org.apache.jmeter.threads.JMeterContext;
 import org.apache.jmeter.threads.JMeterContextService;
 import org.apache.jmeter.threads.JMeterVariables;
+import org.apache.jmeter.util.JMeterUtils;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
 import java.net.URI;
 import java.net.URL;
 import java.net.http.HttpClient;
@@ -25,15 +36,18 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 
 /**
- * JMeter Sampler implementing A2A v1.0 and v0.3 protocol workflows.
+ * JMeter Sampler implementing A2A v1.0 and v0.3 protocol workflows (sync, async polling, and SSE streaming).
  */
 public class A2ASampler extends AbstractSampler implements TestStateListener {
+
+    private static final Logger log = LoggerFactory.getLogger(A2ASampler.class);
 
     public static final String PROTOCOL_PROFILE = "A2ASampler.protocolProfile";
     public static final String BASE_URL = "A2ASampler.baseUrl";
@@ -41,15 +55,22 @@ public class A2ASampler extends AbstractSampler implements TestStateListener {
     public static final String CACHE_SCOPE = "A2ASampler.cacheScope";
     public static final String RPC_PATH = "A2ASampler.rpcPath";
     public static final String PROMPT_TEXT = "A2ASampler.promptText";
+    public static final String CONTEXT_ID = "A2ASampler.contextId";
+    public static final String TASK_ID = "A2ASampler.taskId";
     public static final String RETURN_IMMEDIATELY = "A2ASampler.returnImmediately";
+    public static final String STREAMING_MODE = "A2ASampler.streamingMode";
     public static final String POLL_INTERVAL_MS = "A2ASampler.pollIntervalMs";
     public static final String TASK_TIMEOUT_MS = "A2ASampler.taskTimeoutMs";
     public static final String EXPECTED_SUBSTRING = "A2ASampler.expectedSubstring";
     public static final String BEARER_TOKEN = "A2ASampler.bearerToken";
+    public static final String CUSTOM_HEADERS = "A2ASampler.customHeaders";
+    static final String CONFIG_CUSTOM_HEADERS = "A2ASampler.configCustomHeaders";
 
+    public static final String USE_DEFAULTS = "Use A2A Defaults";
     public static final String CACHE_PER_USER = "Per Virtual User (Thread)";
     public static final String CACHE_GLOBAL = "Global (All Users)";
     public static final String CACHE_DISABLED = "Disabled";
+    public static final String A2A_METRICS_CSV_PROP = "a2a.metrics.csv";
 
     private static final String THREAD_VAR_PREFIX = "__A2A_CARD_CACHE__";
     private static final ObjectMapper MAPPER = new ObjectMapper();
@@ -66,10 +87,60 @@ public class A2ASampler extends AbstractSampler implements TestStateListener {
     public void testStarted(String host) { GLOBAL_CARD_CACHE.clear(); }
 
     @Override
-    public void testEnded() { GLOBAL_CARD_CACHE.clear(); }
+    public void testEnded() {
+        GLOBAL_CARD_CACHE.clear();
+        A2ACsvExporter.close(JMeterUtils.getProperty(A2A_METRICS_CSV_PROP));
+    }
 
     @Override
-    public void testEnded(String host) { GLOBAL_CARD_CACHE.clear(); }
+    public void testEnded(String host) {
+        GLOBAL_CARD_CACHE.clear();
+        A2ACsvExporter.close(JMeterUtils.getProperty(A2A_METRICS_CSV_PROP));
+    }
+
+    @Override
+    public boolean applies(ConfigTestElement configElement) {
+        return configElement instanceof A2AConfigElement;
+    }
+
+    @Override
+    public void addTestElement(TestElement el) {
+        if (el instanceof A2AConfigElement config) {
+            mergeConfigDefaults(config);
+            return;
+        }
+        super.addTestElement(el);
+    }
+
+    private void mergeConfigDefaults(A2AConfigElement config) {
+        copyComboIfUnset(PROTOCOL_PROFILE, config.getPropertyAsString(A2AConfigElement.PROTOCOL_PROFILE, ""));
+        copyComboIfUnset(CACHE_SCOPE, config.getPropertyAsString(A2AConfigElement.CACHE_SCOPE, ""));
+        copyIfBlank(BASE_URL, config.getPropertyAsString(A2AConfigElement.BASE_URL, ""));
+        copyIfBlank(AGENT_CARD_PATH, config.getPropertyAsString(A2AConfigElement.AGENT_CARD_PATH, ""));
+        copyIfBlank(RPC_PATH, config.getPropertyAsString(A2AConfigElement.RPC_PATH, ""));
+        copyIfBlank(POLL_INTERVAL_MS, config.getPropertyAsString(A2AConfigElement.POLL_INTERVAL_MS, ""));
+        copyIfBlank(TASK_TIMEOUT_MS, config.getPropertyAsString(A2AConfigElement.TASK_TIMEOUT_MS, ""));
+        copyIfBlank(BEARER_TOKEN, config.getPropertyAsString(A2AConfigElement.BEARER_TOKEN, ""));
+
+        String configHeaders = config.getPropertyAsString(A2AConfigElement.CUSTOM_HEADERS, "");
+        if (!configHeaders.isBlank()) {
+            String existing = getPropertyAsString(CONFIG_CUSTOM_HEADERS, "");
+            setProperty(CONFIG_CUSTOM_HEADERS, existing.isBlank() ? configHeaders : existing + "\n" + configHeaders);
+        }
+    }
+
+    private void copyIfBlank(String samplerKey, String configValue) {
+        if (configValue != null && !configValue.isBlank() && getPropertyAsString(samplerKey, "").isBlank()) {
+            setProperty(samplerKey, configValue);
+        }
+    }
+
+    private void copyComboIfUnset(String samplerKey, String configValue) {
+        String current = getPropertyAsString(samplerKey, "");
+        if (configValue != null && !configValue.isBlank() && (current.isBlank() || USE_DEFAULTS.equals(current))) {
+            setProperty(samplerKey, configValue);
+        }
+    }
 
     @Override
     public SampleResult sample(Entry entry) {
@@ -79,20 +150,39 @@ public class A2ASampler extends AbstractSampler implements TestStateListener {
         result.sampleStart();
         long wfStartNanos = System.nanoTime();
 
-        A2AProtocolProfile profile = A2AProtocolProfile.fromDisplayName(
-                getPropertyAsString(PROTOCOL_PROFILE, A2AProtocolProfile.JSON_RPC_V1_0.getDisplayName()));
+        String rawProfile = getPropertyAsString(PROTOCOL_PROFILE, "");
+        if (rawProfile.isBlank() || USE_DEFAULTS.equals(rawProfile)) {
+            rawProfile = A2AProtocolProfile.JSON_RPC_V1_0.getDisplayName();
+        }
+        A2AProtocolProfile profile = A2AProtocolProfile.fromDisplayName(rawProfile);
         result.setProtocolUsed(profile.name());
 
-        String baseUrl = trimTrailingSlash(getPropertyAsString(BASE_URL, "http://localhost:8080").trim());
-        String cardPath = ensureLeadingSlash(getPropertyAsString(AGENT_CARD_PATH, "/.well-known/agent-card.json").trim());
-        String cacheScope = getPropertyAsString(CACHE_SCOPE, CACHE_PER_USER);
-        String configuredRpcPath = getPropertyAsString(RPC_PATH, "/").trim();
+        String baseUrl = trimTrailingSlash(nonBlankOrDefault(getPropertyAsString(BASE_URL, ""), "http://localhost:8080"));
+        String cardPath = ensureLeadingSlash(nonBlankOrDefault(getPropertyAsString(AGENT_CARD_PATH, ""), "/.well-known/agent-card.json"));
+        String cacheScope = nonBlankOrDefault(getPropertyAsString(CACHE_SCOPE, ""), CACHE_PER_USER);
+        if (USE_DEFAULTS.equals(cacheScope)) {
+            cacheScope = CACHE_PER_USER;
+        }
+        String configuredRpcPath = nonBlankOrDefault(getPropertyAsString(RPC_PATH, ""), "/");
         String promptText = getPropertyAsString(PROMPT_TEXT, "Hello");
+        String contextId = getPropertyAsString(CONTEXT_ID, "").trim();
+        String taskId = getPropertyAsString(TASK_ID, "").trim();
         boolean returnImmediately = getPropertyAsBoolean(RETURN_IMMEDIATELY, false);
+        boolean streamingMode = getPropertyAsBoolean(STREAMING_MODE, false);
         long pollIntervalMs = Math.max(50L, parsePositiveLong(POLL_INTERVAL_MS, 500L));
         long taskTimeoutMs = Math.max(1000L, parsePositiveLong(TASK_TIMEOUT_MS, 30000L));
         String expectedSubstring = getPropertyAsString(EXPECTED_SUBSTRING, "");
         String bearerToken = getPropertyAsString(BEARER_TOKEN, "");
+        Map<String, String> customHeaders = A2AConfigElement.mergeHeaders(
+                A2AConfigElement.parseHeaders(getPropertyAsString(CONFIG_CUSTOM_HEADERS, "")),
+                A2AConfigElement.parseHeaders(getPropertyAsString(CUSTOM_HEADERS, "")));
+
+        if (!contextId.isEmpty()) {
+            result.setContextId(contextId);
+        }
+        if (!taskId.isEmpty()) {
+            result.setTaskId(taskId);
+        }
 
         StringBuilder traceSamplerData = new StringBuilder();
         List<SampleResult> subResults = new ArrayList<>();
@@ -113,7 +203,7 @@ public class A2ASampler extends AbstractSampler implements TestStateListener {
             } else {
                 long acStart = System.nanoTime();
                 String cardUrl = baseUrl + cardPath;
-                HttpResponse<String> cardResp = sendGet(cardUrl, bearerToken, profile);
+                HttpResponse<String> cardResp = sendGet(cardUrl, bearerToken, customHeaders, profile);
                 long acMs = elapsedMs(acStart);
                 result.setAcMs(acMs);
                 addHttpSubResult(subResults, "AC - Agent Card Discovery", "GET", cardUrl, "", cardResp, acMs);
@@ -123,7 +213,7 @@ public class A2ASampler extends AbstractSampler implements TestStateListener {
                 if (cardResp.statusCode() < 200 || cardResp.statusCode() >= 300) {
                     result.setSamplerData(traceSamplerData.toString());
                     return finishFailure(result, subResults, wfStartNanos, "Agent Card failed with HTTP " + cardResp.statusCode(),
-                            cardResp.body());
+                            cardResp.body(), null);
                 }
 
                 String discoveredUrl = extractRpcUrlFromAgentCard(baseUrl, cardResp.body(), profile);
@@ -133,32 +223,42 @@ public class A2ASampler extends AbstractSampler implements TestStateListener {
                 putCachedEndpoint(cacheScope, cacheKey, rpcEndpoint);
             }
 
+            if (streamingMode) {
+                return executeStreamingWorkflow(result, subResults, wfStartNanos, traceSamplerData,
+                        profile, rpcEndpoint, promptText, contextId, taskId, returnImmediately,
+                        taskTimeoutMs, expectedSubstring, bearerToken, customHeaders);
+            }
+
             // 2. SendMessage
             String smUrl = profile.isRestBinding()
                     ? trimTrailingSlash(rpcEndpoint) + "/" + profile.getSendMethod()
                     : rpcEndpoint;
-            String smPayload = buildSendMessagePayload(profile, promptText, returnImmediately);
+            String smPayload = buildSendMessagePayload(profile, profile.getSendMethod(), promptText,
+                    contextId, taskId, returnImmediately);
             setUrlSafely(result, smUrl);
             traceSamplerData.append("\n[SendMessage] POST ").append(smUrl).append("\n").append(smPayload).append("\n");
             result.setSamplerData(traceSamplerData.toString());
 
             long smStart = System.nanoTime();
-            HttpResponse<String> smResp = sendPostJson(smUrl, smPayload, bearerToken, profile);
+            HttpResponse<String> smResp = sendPostJson(smUrl, smPayload, bearerToken, customHeaders, profile);
             long smMs = elapsedMs(smStart);
             result.setSmMs(smMs);
             addHttpSubResult(subResults, "SM - SendMessage", "POST", smUrl, smPayload, smResp, smMs);
 
             if (smResp.statusCode() < 200 || smResp.statusCode() >= 300) {
                 return finishFailure(result, subResults, wfStartNanos, "SendMessage failed with HTTP " + smResp.statusCode(),
-                        smResp.body());
+                        smResp.body(), null);
             }
 
             // 3. Inspect SM response: Message vs. Task
             long taStart = System.nanoTime();
             A2AResponse smParsed = A2AResponseParser.parse(smResp.body());
+            if (smParsed.getContextId() != null) {
+                result.setContextId(smParsed.getContextId());
+            }
 
             if (smParsed.getResponseType() == A2AResponse.ResponseType.ERROR) {
-                return finishFailure(result, subResults, wfStartNanos, smParsed.getErrorMessage(), smResp.body());
+                return finishFailure(result, subResults, wfStartNanos, smParsed.getErrorMessage(), smResp.body(), null);
             }
 
             if (smParsed.getResponseType() == A2AResponse.ResponseType.MESSAGE) {
@@ -168,12 +268,13 @@ public class A2ASampler extends AbstractSampler implements TestStateListener {
                 result.setTtMs(-1L);
                 result.setPollCount(0);
 
-                if (!validateExpected(smParsed.getTextContent(), expectedSubstring)) {
+                String replyText = smParsed.getTextContent();
+                if (!validateExpected(replyText, expectedSubstring)) {
                     return finishFailure(result, subResults, wfStartNanos,
                             "Validation failed: expected text '" + expectedSubstring + "' not found",
-                            smResp.body());
+                            smResp.body(), replyText);
                 }
-                return finishSuccess(result, subResults, wfStartNanos, "200", "Direct Message validated", smResp.body());
+                return finishSuccess(result, subResults, wfStartNanos, "200", "Direct Message validated", smResp.body(), replyText);
             }
 
             // Case B: Task returned by SendMessage
@@ -187,26 +288,27 @@ public class A2ASampler extends AbstractSampler implements TestStateListener {
                 result.setResponseTypeLabel("Blocking Task");
                 result.setTtMs(-1L);
                 result.setPollCount(0);
-                if (!validateExpected(smParsed.getTextContent(), expectedSubstring)) {
+                String replyText = smParsed.getTextContent();
+                if (!validateExpected(replyText, expectedSubstring)) {
                     return finishFailure(result, subResults, wfStartNanos,
                             "Validation failed: expected text '" + expectedSubstring + "' not found",
-                            smResp.body());
+                            smResp.body(), replyText);
                 }
-                return finishSuccess(result, subResults, wfStartNanos, "200", "Task completed in SendMessage", smResp.body());
+                return finishSuccess(result, subResults, wfStartNanos, "200", "Task completed in SendMessage", smResp.body(), replyText);
             }
 
             if (state.isInterrupted()) {
                 result.setResponseTypeLabel("Task");
                 result.setTtMs(-1L);
                 return finishInterrupted(result, subResults, wfStartNanos,
-                        "Task interrupted with state: " + state.name(), smResp.body());
+                        "Task interrupted with state: " + state.name(), smResp.body(), smParsed.getTextContent());
             }
 
             if (state.isTerminalForPolling()) {
                 result.setResponseTypeLabel("Task");
                 result.setTtMs(-1L);
                 return finishFailure(result, subResults, wfStartNanos,
-                        "Task ended with state: " + state.name(), smResp.body());
+                        "Task ended with state: " + state.name(), smResp.body(), smParsed.getTextContent());
             }
 
             // Non-terminal -> Task Polling (TT)
@@ -230,7 +332,7 @@ public class A2ASampler extends AbstractSampler implements TestStateListener {
                 String gtPayload = "";
                 if (profile.isRestBinding()) {
                     gtUrl = trimTrailingSlash(rpcEndpoint) + "/" + profile.getGetTaskMethod() + "/" + smParsed.getTaskId();
-                    gtResp = sendGet(gtUrl, bearerToken, profile);
+                    gtResp = sendGet(gtUrl, bearerToken, customHeaders, profile);
                     long pollMs = elapsedMs(pollStart);
                     addHttpSubResult(subResults, "TT - GetTask Poll #" + polls, "GET", gtUrl, "", gtResp, pollMs);
                     traceSamplerData.append("\n[GetTask Poll #").append(polls).append("] GET ").append(gtUrl)
@@ -238,7 +340,7 @@ public class A2ASampler extends AbstractSampler implements TestStateListener {
                 } else {
                     gtUrl = rpcEndpoint;
                     gtPayload = buildGetTaskPayload(profile.getGetTaskMethod(), smParsed.getTaskId());
-                    gtResp = sendPostJson(gtUrl, gtPayload, bearerToken, profile);
+                    gtResp = sendPostJson(gtUrl, gtPayload, bearerToken, customHeaders, profile);
                     long pollMs = elapsedMs(pollStart);
                     addHttpSubResult(subResults, "TT - GetTask Poll #" + polls, "POST", gtUrl, gtPayload, gtResp, pollMs);
                     traceSamplerData.append("\n[GetTask Poll #").append(polls).append("] POST ").append(gtUrl)
@@ -250,13 +352,16 @@ public class A2ASampler extends AbstractSampler implements TestStateListener {
                 if (gtResp.statusCode() < 200 || gtResp.statusCode() >= 300) {
                     result.setTtMs(elapsedMs(ttStart));
                     return finishFailure(result, subResults, wfStartNanos,
-                            "GetTask failed with HTTP " + gtResp.statusCode(), lastBody);
+                            "GetTask failed with HTTP " + gtResp.statusCode(), lastBody, lastText);
                 }
 
                 A2AResponse gtParsed = A2AResponseParser.parse(lastBody);
+                if (gtParsed.getContextId() != null) {
+                    result.setContextId(gtParsed.getContextId());
+                }
                 if (gtParsed.getResponseType() == A2AResponse.ResponseType.ERROR) {
                     result.setTtMs(elapsedMs(ttStart));
-                    return finishFailure(result, subResults, wfStartNanos, gtParsed.getErrorMessage(), lastBody);
+                    return finishFailure(result, subResults, wfStartNanos, gtParsed.getErrorMessage(), lastBody, lastText);
                 }
 
                 if (gtParsed.getResponseType() == A2AResponse.ResponseType.MESSAGE) {
@@ -265,9 +370,9 @@ public class A2ASampler extends AbstractSampler implements TestStateListener {
                     if (!validateExpected(lastText, expectedSubstring)) {
                         return finishFailure(result, subResults, wfStartNanos,
                                 "Validation failed: expected text '" + expectedSubstring + "' not found",
-                                lastBody);
+                                lastBody, lastText);
                     }
-                    return finishSuccess(result, subResults, wfStartNanos, "200", "Async Task resolved with Message", lastBody);
+                    return finishSuccess(result, subResults, wfStartNanos, "200", "Async Task resolved with Message", lastBody, lastText);
                 }
 
                 state = gtParsed.getTaskState() != null ? gtParsed.getTaskState() : A2ATaskState.UNKNOWN;
@@ -279,37 +384,37 @@ public class A2ASampler extends AbstractSampler implements TestStateListener {
                     if (!validateExpected(lastText, expectedSubstring)) {
                         return finishFailure(result, subResults, wfStartNanos,
                                 "Validation failed: expected text '" + expectedSubstring + "' not found",
-                                lastBody);
+                                lastBody, lastText);
                     }
-                    return finishSuccess(result, subResults, wfStartNanos, "200", "Async Task completed", lastBody);
+                    return finishSuccess(result, subResults, wfStartNanos, "200", "Async Task completed", lastBody, lastText);
                 }
 
                 if (state.isInterrupted()) {
                     result.setTtMs(elapsedMs(ttStart));
                     return finishInterrupted(result, subResults, wfStartNanos,
-                            "Task interrupted during polling: " + state.name(), lastBody);
+                            "Task interrupted during polling: " + state.name(), lastBody, lastText);
                 }
 
                 if (state.isTerminalForPolling()) {
                     result.setTtMs(elapsedMs(ttStart));
                     return finishFailure(result, subResults, wfStartNanos,
-                            "Task ended with state: " + state.name(), lastBody);
+                            "Task ended with state: " + state.name(), lastBody, lastText);
                 }
             }
 
             result.setTtMs(elapsedMs(ttStart));
             return finishFailure(result, subResults, wfStartNanos,
                     "Task polling timed out after " + taskTimeoutMs + " ms (last state: " + state + ")",
-                    lastBody);
+                    lastBody, lastText);
 
         } catch (InterruptedException ie) {
             Thread.currentThread().interrupt();
-            return finishFailure(result, subResults, wfStartNanos, "Sampler interrupted: " + ie.getMessage(), "");
+            return finishFailure(result, subResults, wfStartNanos, "Sampler interrupted: " + ie.getMessage(), "", null);
         } catch (Exception ex) {
             if (result.getSamplerData() == null || result.getSamplerData().isEmpty()) {
                 result.setSamplerData(traceSamplerData.toString());
             }
-            return finishFailure(result, subResults, wfStartNanos, "A2A error: " + ex.getMessage(), ex.toString());
+            return finishFailure(result, subResults, wfStartNanos, "A2A error: " + ex.getMessage(), ex.toString(), null);
         }
     }
 
@@ -342,22 +447,6 @@ public class A2ASampler extends AbstractSampler implements TestStateListener {
         if (vars != null) vars.put(THREAD_VAR_PREFIX + cacheKey, endpoint);
     }
 
-    private void addHttpSubResult(List<SampleResult> subResults, String label, String method, String url,
-                                  String reqBody, HttpResponse<String> resp, long elapsedMs) {
-        SampleResult sub = new SampleResult();
-        sub.setSampleLabel(label);
-        sub.setStampAndTime(System.currentTimeMillis() - elapsedMs, elapsedMs);
-        setUrlSafely(sub, url);
-        sub.setSamplerData(method + " " + url + (reqBody != null && !reqBody.isEmpty() ? "\n\n" + reqBody : ""));
-        sub.setResponseCode(String.valueOf(resp.statusCode()));
-        sub.setResponseMessage(resp.statusCode() >= 200 && resp.statusCode() < 300 ? "OK" : "HTTP " + resp.statusCode());
-        sub.setResponseHeaders(formatHeaders(resp));
-        sub.setResponseData(resp.body(), StandardCharsets.UTF_8.name());
-        sub.setDataType(SampleResult.TEXT);
-        sub.setSuccessful(resp.statusCode() >= 200 && resp.statusCode() < 300);
-        subResults.add(sub);
-    }
-
     private void addInfoSubResult(List<SampleResult> subResults, String label, String url, String info) {
         SampleResult sub = new SampleResult();
         sub.setSampleLabel(label);
@@ -372,7 +461,204 @@ public class A2ASampler extends AbstractSampler implements TestStateListener {
         subResults.add(sub);
     }
 
-    private static String formatHeaders(HttpResponse<String> resp) {
+    private A2ASampleResult executeStreamingWorkflow(A2ASampleResult result, List<SampleResult> subResults,
+                                                   long wfStartNanos, StringBuilder traceSamplerData,
+                                                   A2AProtocolProfile profile, String rpcEndpoint,
+                                                   String promptText, String contextId, String taskId,
+                                                   boolean returnImmediately, long taskTimeoutMs,
+                                                   String expectedSubstring, String bearerToken,
+                                                   Map<String, String> customHeaders) throws Exception {
+        String streamUrl = profile.isRestBinding()
+                ? trimTrailingSlash(rpcEndpoint) + "/" + profile.getStreamMethod()
+                : rpcEndpoint;
+        String streamPayload = buildSendMessagePayload(profile, profile.getStreamMethod(), promptText,
+                contextId, taskId, returnImmediately);
+        setUrlSafely(result, streamUrl);
+        traceSamplerData.append("\n[SendStreamingMessage] POST ").append(streamUrl).append("\n")
+                .append(streamPayload).append("\n");
+        result.setSamplerData(traceSamplerData.toString());
+
+        long smStart = System.nanoTime();
+        HttpResponse<InputStream> resp = sendPostSse(streamUrl, streamPayload, bearerToken, customHeaders,
+                profile, taskTimeoutMs);
+
+        if (resp.statusCode() < 200 || resp.statusCode() >= 300) {
+            String errBody;
+            try (InputStream is = resp.body()) {
+                errBody = new String(is.readAllBytes(), StandardCharsets.UTF_8);
+            }
+            long smMs = elapsedMs(smStart);
+            result.setSmMs(smMs);
+            addStreamingSubResult(subResults, "SM - SendStreamingMessage (SSE)", streamUrl, streamPayload,
+                    resp.statusCode(), formatHeaders(resp), errBody, smMs);
+            return finishFailure(result, subResults, wfStartNanos,
+                    "SendStreamingMessage failed with HTTP " + resp.statusCode(), errBody, null);
+        }
+
+        StreamOutcome streamOutcome;
+        try (InputStream is = resp.body()) {
+            streamOutcome = processSseStream(is, smStart, result);
+        }
+        long streamMs = elapsedMs(smStart);
+        result.setSmMs(streamMs);
+        result.setTaMs(-1L);
+        result.setTtMs(-1L);
+        result.setPollCount(0);
+        result.setResponseTypeLabel("SSE Stream");
+        addStreamingSubResult(subResults, "SM - SendStreamingMessage (SSE)", streamUrl, streamPayload,
+                resp.statusCode(), formatHeaders(resp), streamOutcome.rawLog(), streamMs);
+
+        if (streamOutcome.errorMessage() != null) {
+            return finishFailure(result, subResults, wfStartNanos, streamOutcome.errorMessage(),
+                    streamOutcome.rawLog(), streamOutcome.text());
+        }
+
+        A2ATaskState state = streamOutcome.finalState();
+        if (state != null) {
+            result.setFinalTaskState(state.name());
+            if (state.isInterrupted()) {
+                return finishInterrupted(result, subResults, wfStartNanos,
+                        "Streaming task interrupted with state: " + state.name(),
+                        streamOutcome.rawLog(), streamOutcome.text());
+            }
+            if (state.isTerminalForPolling() && !state.isSuccess()) {
+                return finishFailure(result, subResults, wfStartNanos,
+                        "Streaming task ended with state: " + state.name(),
+                        streamOutcome.rawLog(), streamOutcome.text());
+            }
+        } else {
+            result.setFinalTaskState("N/A");
+        }
+
+        if (!validateExpected(streamOutcome.text(), expectedSubstring)) {
+            return finishFailure(result, subResults, wfStartNanos,
+                    "Validation failed: expected text '" + expectedSubstring + "' not found",
+                    streamOutcome.rawLog(), streamOutcome.text());
+        }
+        return finishSuccess(result, subResults, wfStartNanos, "200",
+                "SSE Stream completed (" + streamOutcome.eventCount() + " events)",
+                streamOutcome.text().isEmpty() ? streamOutcome.rawLog() : streamOutcome.text(),
+                streamOutcome.text());
+    }
+
+    static StreamOutcome processSseStream(InputStream stream, long smStartNanos, A2ASampleResult result) throws IOException {
+        SseAccumulator acc = new SseAccumulator(smStartNanos, result);
+        StringBuilder eventData = new StringBuilder();
+
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(stream, StandardCharsets.UTF_8))) {
+            String line;
+            while ((line = reader.readLine()) != null) {
+                if (line.isEmpty()) {
+                    if (eventData.length() > 0) {
+                        String payload = eventData.toString();
+                        eventData.setLength(0);
+                        if (!acc.accept(payload)) {
+                            break;
+                        }
+                    }
+                    continue;
+                }
+                if (line.startsWith(":")) {
+                    continue;
+                }
+                if (line.startsWith("data:")) {
+                    String dataPart = line.substring(5);
+                    if (dataPart.startsWith(" ")) dataPart = dataPart.substring(1);
+                    if (eventData.length() > 0) eventData.append('\n');
+                    eventData.append(dataPart);
+                }
+            }
+            if (acc.errorMessage == null && eventData.length() > 0) {
+                acc.accept(eventData.toString());
+            }
+        }
+
+        return acc.finish();
+    }
+
+    private static final class SseAccumulator {
+        private final long smStartNanos;
+        private final A2ASampleResult result;
+        private final StringBuilder rawLog = new StringBuilder();
+        private final StringBuilder textBuilder = new StringBuilder();
+        private long firstEventMs = -1L;
+        private long firstTokenMs = -1L;
+        private int eventCount = 0;
+        private A2ATaskState finalState = null;
+        private String errorMessage = null;
+
+        private SseAccumulator(long smStartNanos, A2ASampleResult result) {
+            this.smStartNanos = smStartNanos;
+            this.result = result;
+        }
+
+        private boolean accept(String payload) {
+            eventCount++;
+            if (firstEventMs < 0) firstEventMs = elapsedMs(smStartNanos);
+            rawLog.append("data: ").append(payload).append("\n\n");
+
+            A2AResponseParser.StreamEvent ev = A2AResponseParser.parseStreamEvent(payload);
+            if (ev.getTaskId() != null) result.setTaskId(ev.getTaskId());
+            if (ev.getContextId() != null) result.setContextId(ev.getContextId());
+            if (ev.getTaskState() != null) finalState = ev.getTaskState();
+            if (ev.getEventKind() == A2AResponseParser.StreamEvent.EventKind.ERROR) {
+                errorMessage = ev.getErrorMessage();
+                return false;
+            }
+            if (ev.getTextChunk() != null && !ev.getTextChunk().isEmpty()) {
+                if (firstTokenMs < 0) firstTokenMs = elapsedMs(smStartNanos);
+                if (ev.isAppend()) {
+                    textBuilder.append(ev.getTextChunk());
+                } else {
+                    textBuilder.setLength(0);
+                    textBuilder.append(ev.getTextChunk());
+                }
+            }
+            return true;
+        }
+
+        private StreamOutcome finish() {
+            long ttftMs = firstTokenMs >= 0 ? firstTokenMs : (firstEventMs >= 0 ? firstEventMs : elapsedMs(smStartNanos));
+            result.setTtftMs(ttftMs);
+            result.setLatency(ttftMs);
+            if (eventCount == 0 && errorMessage == null) {
+                errorMessage = "SSE stream ended with 0 data events";
+            }
+            return new StreamOutcome(eventCount, finalState, textBuilder.toString(), rawLog.toString(), errorMessage);
+        }
+    }
+
+    record StreamOutcome(int eventCount, A2ATaskState finalState, String text, String rawLog, String errorMessage) {
+    }
+
+    private void addStreamingSubResult(List<SampleResult> subResults, String label, String url, String reqBody,
+                                       int statusCode, String headers, String respBody, long elapsedMs) {
+        addHttpSubResultRaw(subResults, label, "POST", url, reqBody, statusCode, headers, respBody, elapsedMs);
+    }
+
+    private void addHttpSubResult(List<SampleResult> subResults, String label, String method, String url,
+                                  String reqBody, HttpResponse<String> resp, long elapsedMs) {
+        addHttpSubResultRaw(subResults, label, method, url, reqBody, resp.statusCode(),
+                formatHeaders(resp), resp.body(), elapsedMs);
+    }
+
+    private void addHttpSubResultRaw(List<SampleResult> subResults, String label, String method, String url,
+                                     String reqBody, int statusCode, String headers, String respBody, long elapsedMs) {
+        SampleResult sub = new SampleResult();
+        sub.setSampleLabel(label);
+        sub.setStampAndTime(System.currentTimeMillis() - elapsedMs, elapsedMs);
+        setUrlSafely(sub, url);
+        sub.setSamplerData(method + " " + url + (reqBody != null && !reqBody.isEmpty() ? "\n\n" + reqBody : ""));
+        sub.setResponseCode(String.valueOf(statusCode));
+        sub.setResponseMessage(statusCode >= 200 && statusCode < 300 ? "OK" : "HTTP " + statusCode);
+        sub.setResponseHeaders(headers);
+        sub.setResponseData(respBody == null ? "" : respBody, StandardCharsets.UTF_8.name());
+        sub.setDataType(SampleResult.TEXT);
+        sub.setSuccessful(statusCode >= 200 && statusCode < 300);
+        subResults.add(sub);
+    }
+
+    private static String formatHeaders(HttpResponse<?> resp) {
         return resp.headers().map().entrySet().stream()
                 .map(e -> e.getKey() + ": " + String.join(", ", e.getValue()))
                 .collect(Collectors.joining("\n"));
@@ -394,26 +680,26 @@ public class A2ASampler extends AbstractSampler implements TestStateListener {
     }
 
     private A2ASampleResult finishSuccess(A2ASampleResult result, List<SampleResult> subResults, long wfStartNanos,
-                                          String code, String message, String responseBody) {
+                                          String code, String message, String responseBody, String replyText) {
         return finalizeResult(result, subResults, wfStartNanos, A2ASampleResult.WorkflowOutcome.SUCCESS,
-                true, code, message, responseBody == null ? "" : responseBody);
+                true, code, message, responseBody == null ? "" : responseBody, replyText);
     }
 
     private A2ASampleResult finishFailure(A2ASampleResult result, List<SampleResult> subResults, long wfStartNanos,
-                                          String message, String responseBody) {
+                                          String message, String responseBody, String replyText) {
         return finalizeResult(result, subResults, wfStartNanos, A2ASampleResult.WorkflowOutcome.FAILURE,
-                false, "500", message, responseBody == null ? message : responseBody);
+                false, "500", message, responseBody == null ? message : responseBody, replyText);
     }
 
     private A2ASampleResult finishInterrupted(A2ASampleResult result, List<SampleResult> subResults, long wfStartNanos,
-                                              String message, String responseBody) {
+                                              String message, String responseBody, String replyText) {
         return finalizeResult(result, subResults, wfStartNanos, A2ASampleResult.WorkflowOutcome.INTERRUPTED,
-                false, "409", message, responseBody == null ? message : responseBody);
+                false, "409", message, responseBody == null ? message : responseBody, replyText);
     }
 
     private static A2ASampleResult finalizeResult(A2ASampleResult result, List<SampleResult> subResults, long wfStartNanos,
                                                   A2ASampleResult.WorkflowOutcome outcome, boolean successful,
-                                                  String code, String message, String responseBody) {
+                                                  String code, String message, String responseBody, String replyText) {
         result.sampleEnd();
         String threadName = result.getThreadName();
         for (SampleResult sub : subResults) {
@@ -429,37 +715,100 @@ public class A2ASampler extends AbstractSampler implements TestStateListener {
         result.setResponseMessage(message);
         result.setResponseData(responseBody, StandardCharsets.UTF_8.name());
         result.setDataType(SampleResult.TEXT);
+        publishVariables(result, replyText);
+        exportHeadlessCsvIfConfigured(result);
         return result;
     }
 
-    private static HttpResponse<String> sendGet(String url, String bearerToken, A2AProtocolProfile profile) throws Exception {
+    private static void publishVariables(A2ASampleResult result, String replyText) {
+        JMeterContext context = JMeterContextService.getContext();
+        if (context == null || context.getVariables() == null) {
+            return;
+        }
+        JMeterVariables vars = context.getVariables();
+        if (result.getContextId() != null && !result.getContextId().isBlank()) {
+            vars.put("A2A_CONTEXT_ID", result.getContextId());
+        }
+        if (result.getTaskId() != null && !result.getTaskId().isBlank()) {
+            vars.put("A2A_TASK_ID", result.getTaskId());
+        }
+        vars.put("A2A_TASK_STATE", result.getFinalTaskState() == null ? "N/A" : result.getFinalTaskState());
+        vars.put("A2A_RESPONSE_TEXT", replyText == null ? "" : replyText);
+        vars.put("A2A_AC_MS", String.valueOf(result.getAcMs()));
+        vars.put("A2A_SM_MS", String.valueOf(result.getSmMs()));
+        vars.put("A2A_TA_MS", String.valueOf(result.getTaMs()));
+        vars.put("A2A_TT_MS", String.valueOf(result.getTtMs()));
+        vars.put("A2A_TTFT_MS", String.valueOf(result.getTtftMs()));
+        vars.put("A2A_POLLS", String.valueOf(result.getPollCount()));
+        vars.put("A2A_WF_MS", String.valueOf(result.getWfMs()));
+        vars.put("A2A_OUTCOME", result.getWorkflowOutcome().getDisplayName());
+    }
+
+    private static void exportHeadlessCsvIfConfigured(A2ASampleResult result) {
+        String csvPath = JMeterUtils.getProperty(A2A_METRICS_CSV_PROP);
+        if (csvPath == null || csvPath.isBlank()) {
+            return;
+        }
+        try {
+            A2ACsvExporter.appendSample(csvPath, result);
+        } catch (IOException ex) {
+            log.warn("Failed to export A2A stage metrics to {}: {}", csvPath, ex.getMessage());
+        }
+    }
+
+    private static HttpResponse<String> sendGet(String url, String bearerToken, Map<String, String> customHeaders,
+                                                A2AProtocolProfile profile) throws Exception {
         HttpRequest.Builder builder = HttpRequest.newBuilder()
                 .uri(URI.create(url))
                 .timeout(Duration.ofSeconds(15))
                 .GET();
-        if (profile.isV1Protocol()) {
-            builder.header("A2A-Version", "1.0");
-        }
-        if (bearerToken != null && !bearerToken.isBlank()) {
-            builder.header("Authorization", "Bearer " + bearerToken.trim());
-        }
+        applyCommonHeaders(builder, bearerToken, customHeaders, profile, false);
         return HTTP_CLIENT.send(builder.build(), HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
     }
 
     private static HttpResponse<String> sendPostJson(String url, String jsonBody, String bearerToken,
+                                                     Map<String, String> customHeaders,
                                                      A2AProtocolProfile profile) throws Exception {
         HttpRequest.Builder builder = HttpRequest.newBuilder()
                 .uri(URI.create(url))
                 .timeout(Duration.ofSeconds(30))
                 .header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(jsonBody, StandardCharsets.UTF_8));
-        if (profile.isV1Protocol()) {
-            builder.header("A2A-Version", "1.0");
-        }
-        if (bearerToken != null && !bearerToken.isBlank()) {
-            builder.header("Authorization", "Bearer " + bearerToken.trim());
-        }
+        applyCommonHeaders(builder, bearerToken, customHeaders, profile, false);
         return HTTP_CLIENT.send(builder.build(), HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+    }
+
+    private static HttpResponse<InputStream> sendPostSse(String url, String jsonBody, String bearerToken,
+                                                         Map<String, String> customHeaders,
+                                                         A2AProtocolProfile profile, long timeoutMs) throws Exception {
+        HttpRequest.Builder builder = HttpRequest.newBuilder()
+                .uri(URI.create(url))
+                .timeout(Duration.ofMillis(Math.max(5000L, timeoutMs)))
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(jsonBody, StandardCharsets.UTF_8));
+        applyCommonHeaders(builder, bearerToken, customHeaders, profile, true);
+        return HTTP_CLIENT.send(builder.build(), HttpResponse.BodyHandlers.ofInputStream());
+    }
+
+    public static void applyCommonHeaders(HttpRequest.Builder builder, String bearerToken,
+                                   Map<String, String> customHeaders, A2AProtocolProfile profile,
+                                   boolean acceptSse) {
+        if (profile.isV1Protocol()) {
+            builder.setHeader("A2A-Version", "1.0");
+        }
+        if (acceptSse) {
+            builder.setHeader("Accept", "text/event-stream");
+        }
+        boolean hasExplicitAuth = customHeaders != null && customHeaders.keySet().stream()
+                .anyMatch(k -> "authorization".equals(k.toLowerCase(Locale.ROOT)));
+        if (!hasExplicitAuth && bearerToken != null && !bearerToken.isBlank()) {
+            builder.setHeader("Authorization", "Bearer " + bearerToken.trim());
+        }
+        if (customHeaders != null) {
+            for (Map.Entry<String, String> entry : customHeaders.entrySet()) {
+                builder.setHeader(entry.getKey(), entry.getValue());
+            }
+        }
     }
 
     static String extractRpcUrlFromAgentCard(String baseUrl, String cardJson, A2AProtocolProfile profile) {
@@ -537,11 +886,17 @@ public class A2ASampler extends AbstractSampler implements TestStateListener {
         return resolved.toString();
     }
 
-    private static String buildSendMessagePayload(A2AProtocolProfile profile, String promptText,
-                                                  boolean returnImmediately) throws Exception {
+    static String buildSendMessagePayload(A2AProtocolProfile profile, String methodName, String promptText,
+                                          String contextId, String taskId, boolean returnImmediately) throws Exception {
         ObjectNode message = MAPPER.createObjectNode();
         message.put("messageId", "msg-" + UUID.randomUUID());
         message.put("role", profile.isV1Protocol() ? "ROLE_USER" : "user");
+        if (contextId != null && !contextId.isBlank()) {
+            message.put("contextId", contextId.trim());
+        }
+        if (taskId != null && !taskId.isBlank()) {
+            message.put("taskId", taskId.trim());
+        }
 
         ArrayNode parts = message.putArray("parts");
         ObjectNode part = parts.addObject();
@@ -563,7 +918,7 @@ public class A2ASampler extends AbstractSampler implements TestStateListener {
         ObjectNode root = MAPPER.createObjectNode();
         root.put("jsonrpc", "2.0");
         root.put("id", UUID.randomUUID().toString());
-        root.put("method", profile.getSendMethod());
+        root.put("method", methodName);
 
         ObjectNode params = root.putObject("params");
         params.set("message", message);
@@ -595,6 +950,10 @@ public class A2ASampler extends AbstractSampler implements TestStateListener {
 
     private static String trimTrailingSlash(String url) {
         return url.endsWith("/") ? url.substring(0, url.length() - 1) : url;
+    }
+
+    private static String nonBlankOrDefault(String value, String fallback) {
+        return (value == null || value.isBlank()) ? fallback : value.trim();
     }
 
     private static String ensureLeadingSlash(String path) {

@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.0.2] - 2026-12-09
+
+### Added
+- `SendStreamingMessage` SSE streaming mode across v1.0 JSON-RPC, v0.3 JSON-RPC (`message/stream`), and v1.0 REST (`/v1/message:stream`) with TTFT (`TTFT (ms)`) measurement.
+- Multi-turn correlation: `Context ID` / `Task ID` sampler inputs and JMeter variable exports (`A2A_CONTEXT_ID`, `A2A_TASK_ID`, `A2A_TASK_STATE`, `A2A_RESPONSE_TEXT`, and stage timings).
+- Custom request headers (`X-API-Key`, tenant headers, or custom `Authorization`) and `A2A Agent Defaults` (`A2AConfigElement` / `A2AConfigGui`).
+- Headless non-GUI (`jmeter -n`) stage metrics CSV export via `A2AWorkflowCollector` and `-Ja2a.metrics.csv`, plus GUI CSV export button.
+
+### Improved
+- Matched `supportedInterfaces` by `protocolBinding` and `protocolVersion`, bounded listener table rows to `5000`, removed duplicate `jmeter-a2a-plugin/` directory, and cleaned `sample/sampledesign.jmx`.
+
 ## [1.0.1] - 2026-12-09
 
 ### Fixed
