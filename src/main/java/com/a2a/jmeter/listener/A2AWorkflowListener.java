@@ -21,7 +21,7 @@ import java.awt.FlowLayout;
 public class A2AWorkflowListener extends AbstractVisualizer implements Clearable {
 
     private static final String[] COLUMNS = {
-            "#", "Sampler", "Protocol", "Response Type",
+            "#", "Thread / User", "Loop", "Sampler", "Protocol", "Response Type",
             "Agent Card (ms)", "Send Message (ms)", "Task Extract (ms)", "Task Polling (ms)",
             "Polls", "Task State", "Total Workflow (ms)", "Outcome"
     };
@@ -63,8 +63,10 @@ public class A2AWorkflowListener extends AbstractVisualizer implements Clearable
 
     @Override
     public void add(SampleResult sample) {
+        if (sample == null) return;
         SwingUtilities.invokeLater(() -> {
             totalCount++;
+            String threadUser = formatThreadName(sample.getThreadName());
             if (sample instanceof A2ASampleResult a2a) {
                 switch (a2a.getWorkflowOutcome()) {
                     case SUCCESS -> successCount++;
@@ -76,6 +78,8 @@ public class A2AWorkflowListener extends AbstractVisualizer implements Clearable
 
                 tableModel.addRow(new Object[]{
                         totalCount,
+                        threadUser,
+                        formatIteration(a2a.getIteration()),
                         a2a.getSampleLabel(),
                         a2a.getProtocolUsed(),
                         a2a.getResponseTypeLabel(),
@@ -93,7 +97,7 @@ public class A2AWorkflowListener extends AbstractVisualizer implements Clearable
                 else failureCount++;
                 totalWfMs += sample.getTime();
                 tableModel.addRow(new Object[]{
-                        totalCount, sample.getSampleLabel(), "Standard", "N/A",
+                        totalCount, threadUser, "N/A", sample.getSampleLabel(), "Standard", "N/A",
                         "N/A", sample.getTime() + " ms", "N/A", "N/A",
                         "N/A", "N/A", sample.getTime() + " ms",
                         sample.isSuccessful() ? "Success" : "Failure"
@@ -123,5 +127,21 @@ public class A2AWorkflowListener extends AbstractVisualizer implements Clearable
         summaryLabel.setText(String.format(
                 "Samples: %d | Success: %d | Failure: %d | Interrupted: %d | Avg Workflow: %d ms | Avg Polls: %.1f",
                 totalCount, successCount, failureCount, interruptedCount, avgWf, avgPolls));
+    }
+
+    private static String formatThreadName(String threadName) {
+        return (threadName == null || threadName.isBlank()) ? "N/A" : threadName.trim();
+    }
+
+    private static Object formatIteration(int iteration) {
+        return iteration > 0 ? iteration : "N/A";
+    }
+
+    DefaultTableModel getTableModel() {
+        return tableModel;
+    }
+
+    String getSummaryText() {
+        return summaryLabel.getText();
     }
 }

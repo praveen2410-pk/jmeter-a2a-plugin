@@ -43,10 +43,10 @@ Run any sample agent from the official [a2aproject/a2a-samples](https://github.c
 
 ### Sample Test Results (A2A Workflow Listener)
 
-| # | Sampler | Protocol | Response Type | Agent Card (ms) | Send Message (ms) | Task Extract (ms) | Task Polling (ms) | Polls | Task State | Total Workflow (ms) | Outcome |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| 1 | A2A Protocol Sampler | JSON_RPC_V1_0 | Blocking Task | 3190 ms | 137 ms | 0 ms | N/A | N/A | COMPLETED | 3328 ms | Success |
-| 2 | A2A Protocol Sampler | JSON_RPC_V1_0 | Async Task | 3275 ms | 176 ms | 0 ms | 1905 ms | 3 | COMPLETED | 5358 ms | Success |
+| # | Thread / User | Loop | Sampler | Protocol | Response Type | Agent Card (ms) | Send Message (ms) | Task Extract (ms) | Task Polling (ms) | Polls | Task State | Total Workflow (ms) | Outcome |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | Thread Group 1-1 | 1 | A2A Protocol Sampler | JSON_RPC_V1_0 | Blocking Task | 3190 ms | 137 ms | 0 ms | N/A | N/A | COMPLETED | 3328 ms | Success |
+| 2 | Thread Group 1-2 | 1 | A2A Protocol Sampler | JSON_RPC_V1_0 | Async Task | 3275 ms | 176 ms | 0 ms | 1905 ms | 3 | COMPLETED | 5358 ms | Success |
 
 ## Project Structure
 

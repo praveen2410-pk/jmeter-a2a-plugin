@@ -12,6 +12,7 @@ import org.apache.jmeter.samplers.AbstractSampler;
 import org.apache.jmeter.samplers.Entry;
 import org.apache.jmeter.samplers.SampleResult;
 import org.apache.jmeter.testelement.TestStateListener;
+import org.apache.jmeter.threads.JMeterContext;
 import org.apache.jmeter.threads.JMeterContextService;
 import org.apache.jmeter.threads.JMeterVariables;
 
@@ -73,6 +74,7 @@ public class A2ASampler extends AbstractSampler implements TestStateListener {
     public SampleResult sample(Entry entry) {
         A2ASampleResult result = new A2ASampleResult();
         result.setSampleLabel(getName());
+        populateThreadMetadata(result);
         result.sampleStart();
         long wfStartNanos = System.nanoTime();
 
@@ -300,6 +302,18 @@ public class A2ASampler extends AbstractSampler implements TestStateListener {
                 result.setSamplerData(traceSamplerData.toString());
             }
             return finishFailure(result, subResults, wfStartNanos, "A2A error: " + ex.getMessage(), ex.toString());
+        }
+    }
+
+    private static void populateThreadMetadata(A2ASampleResult result) {
+        JMeterContext context = JMeterContextService.getContext();
+        if (context == null) return;
+        if (context.getThread() != null && context.getThread().getThreadName() != null) {
+            result.setThreadName(context.getThread().getThreadName());
+        }
+        JMeterVariables vars = context.getVariables();
+        if (vars != null) {
+            result.setIteration(vars.getIteration());
         }
     }
 
