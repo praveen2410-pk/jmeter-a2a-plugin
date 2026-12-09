@@ -62,8 +62,14 @@ Run any sample agent from the official [a2aproject/a2a-samples](https://github.c
 mvn clean package
 cp target/jmeter-a2a-plugin-1.0.1.jar $JMETER_HOME/lib/ext/
 ```
+### Current Limitations
 
-## Contributors
+* **Auth:** Only `Authorization: Bearer` tokens are supported (no custom headers like `X-API-Key` or other auth schemes).
+* **Responses:** Handles standard `Task` and direct text `Message` responses only; `SendStreamingMessage` (SSE) is not supported yet.
 
-- **Praveen Kumar Mathiyazhagan** ([@praveen2410-pk](https://github.com/praveen2410-pk)) — Creator & Maintainer
-- **Google Gemini (Antigravity)** — AI Coding Assistant (Issue #2 thread/loop mapping fix & v1.0.1 release updates)
+### Planned Improvements
+
+* **Multi-Turn Conversations:** Extract `contextId` and reply text into JMeter variables, plus add a sampler `Context ID` field to chain turns or resume `INPUT_REQUIRED` tasks.
+* **SSE Streaming & TTFT:** Support `SendStreamingMessage` over Server-Sent Events with Time To First Token/Event (TTFT) and total stream duration metrics.
+* **Non-GUI Metrics Export:** Export workflow stage timings (`Agent Card`, `Send Message`, `Task Polling`, `Polls`, `Task State`, `Loop`) to CSV/JTL during headless `jmeter -n` runs for CI/CD.
+* **Custom Headers & Shared Defaults:** Add custom/tenant request headers and an A2A Agent Defaults config element to avoid repeating Base URL and auth settings across samplers.
