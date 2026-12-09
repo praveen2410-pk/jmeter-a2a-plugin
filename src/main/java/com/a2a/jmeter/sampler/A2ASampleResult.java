@@ -34,6 +34,7 @@ public class A2ASampleResult extends SampleResult {
     private WorkflowOutcome workflowOutcome = WorkflowOutcome.FAILURE;
     private String taskId;
     private String finalTaskState = "N/A";
+    private int iteration = 0;
 
     public long getAcMs() { return acMs; }
     public void setAcMs(long acMs) { this.acMs = acMs; }
@@ -70,6 +71,9 @@ public class A2ASampleResult extends SampleResult {
 
     public String getFinalTaskState() { return finalTaskState; }
     public void setFinalTaskState(String finalTaskState) { this.finalTaskState = finalTaskState; }
+
+    public int getIteration() { return iteration; }
+    public void setIteration(int iteration) { this.iteration = iteration; }
 
     public static String formatStageMs(long ms) {
         return ms < 0 ? "N/A" : ms + " ms";
