@@ -11,6 +11,7 @@ import javax.swing.table.DefaultTableModel;
 import java.util.Locale;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class A2AWorkflowListenerTest {
 
@@ -103,6 +104,30 @@ class A2AWorkflowListenerTest {
         listener.clearData();
         flushEdt();
         assertEquals(0, model.getRowCount());
+    }
+
+    @Test
+    void enforcesMaxRowCapWhileKeepingSummaryAccurate() throws Exception {
+        A2AWorkflowListener listener = new A2AWorkflowListener(2);
+
+        for (int i = 1; i <= 3; i++) {
+            A2ASampleResult sample = new A2ASampleResult();
+            sample.setSampleLabel("Sampler-" + i);
+            sample.setThreadName("Thread Group 1-" + i);
+            sample.setIteration(1);
+            sample.setWfMs(100);
+            sample.setWorkflowOutcome(A2ASampleResult.WorkflowOutcome.SUCCESS);
+            listener.add(sample);
+        }
+        flushEdt();
+
+        DefaultTableModel model = listener.getTableModel();
+        assertEquals(2, model.getRowCount());
+        assertEquals(2, model.getValueAt(0, 0));
+        assertEquals("Thread Group 1-2", model.getValueAt(0, 1));
+        assertEquals(3, model.getValueAt(1, 0));
+        assertEquals("Thread Group 1-3", model.getValueAt(1, 1));
+        assertTrue(listener.getSummaryText().startsWith("Samples: 3 | Success: 3"));
     }
 
     private static void flushEdt() throws Exception {

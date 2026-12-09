@@ -20,6 +20,8 @@ import java.awt.FlowLayout;
  */
 public class A2AWorkflowListener extends AbstractVisualizer implements Clearable {
 
+    static final int DEFAULT_MAX_ROWS = 5000;
+
     private static final String[] COLUMNS = {
             "#", "Thread / User", "Loop", "Sampler", "Protocol", "Response Type",
             "Agent Card (ms)", "Send Message (ms)", "Task Extract (ms)", "Task Polling (ms)",
@@ -37,6 +39,7 @@ public class A2AWorkflowListener extends AbstractVisualizer implements Clearable
     private final JLabel summaryLabel = new JLabel(
             "Samples: 0 | Success: 0 | Failure: 0 | Interrupted: 0 | Avg Workflow: 0 ms | Avg Polls: 0.0");
 
+    private final int maxRows;
     private int totalCount = 0;
     private int successCount = 0;
     private int failureCount = 0;
@@ -45,6 +48,11 @@ public class A2AWorkflowListener extends AbstractVisualizer implements Clearable
     private long totalPolls = 0;
 
     public A2AWorkflowListener() {
+        this(DEFAULT_MAX_ROWS);
+    }
+
+    A2AWorkflowListener(int maxRows) {
+        this.maxRows = Math.max(1, maxRows);
         setLayout(new BorderLayout(0, 5));
         setBorder(makeBorder());
         add(makeTitlePanel(), BorderLayout.NORTH);
@@ -76,7 +84,7 @@ public class A2AWorkflowListener extends AbstractVisualizer implements Clearable
                 totalWfMs += a2a.getWfMs();
                 totalPolls += a2a.getPollCount();
 
-                tableModel.addRow(new Object[]{
+                appendRow(new Object[]{
                         totalCount,
                         threadUser,
                         formatIteration(a2a.getIteration()),
@@ -96,7 +104,7 @@ public class A2AWorkflowListener extends AbstractVisualizer implements Clearable
                 if (sample.isSuccessful()) successCount++;
                 else failureCount++;
                 totalWfMs += sample.getTime();
-                tableModel.addRow(new Object[]{
+                appendRow(new Object[]{
                         totalCount, threadUser, "N/A", sample.getSampleLabel(), "Standard", "N/A",
                         "N/A", sample.getTime() + " ms", "N/A", "N/A",
                         "N/A", "N/A", sample.getTime() + " ms",
@@ -127,6 +135,13 @@ public class A2AWorkflowListener extends AbstractVisualizer implements Clearable
         summaryLabel.setText(String.format(
                 "Samples: %d | Success: %d | Failure: %d | Interrupted: %d | Avg Workflow: %d ms | Avg Polls: %.1f",
                 totalCount, successCount, failureCount, interruptedCount, avgWf, avgPolls));
+    }
+
+    private void appendRow(Object[] row) {
+        while (tableModel.getRowCount() >= maxRows) {
+            tableModel.removeRow(0);
+        }
+        tableModel.addRow(row);
     }
 
     private static String formatThreadName(String threadName) {

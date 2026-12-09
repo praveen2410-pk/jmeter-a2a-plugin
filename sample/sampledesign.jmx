@@ -21,12 +21,9 @@
       </ThreadGroup>
       <hashTree>
         <com.a2a.jmeter.sampler.A2ASampler guiclass="com.a2a.jmeter.sampler.A2ASamplerGui" testclass="com.a2a.jmeter.sampler.A2ASampler" testname="A2A Protocol Sampler">
-          <stringProp name="A2ASampler.baseUrl">https://cautious-goldfish-w47gjwg94xjc56q5-9999.app.github.dev/</stringProp>
-          <stringProp name="A2ASampler.agentCardPath"> /.well-known/agent-card.json</stringProp>
-          <boolProp name="A2ASampler.cacheAgentCard">true</boolProp>
+          <stringProp name="A2ASampler.baseUrl">http://localhost:8080</stringProp>
+          <stringProp name="A2ASampler.agentCardPath">/.well-known/agent-card.json</stringProp>
           <stringProp name="A2ASampler.rpcPath">/</stringProp>
-          <stringProp name="A2ASampler.sendMethod">message/send</stringProp>
-          <stringProp name="A2ASampler.getTaskMethod">tasks/get</stringProp>
           <stringProp name="A2ASampler.promptText">hi</stringProp>
           <boolProp name="A2ASampler.returnImmediately">false</boolProp>
           <stringProp name="A2ASampler.pollIntervalMs">500</stringProp>
@@ -34,7 +31,7 @@
           <stringProp name="A2ASampler.expectedSubstring"></stringProp>
           <stringProp name="A2ASampler.bearerToken"></stringProp>
           <stringProp name="A2ASampler.protocolProfile">A2A v1.0 JSON-RPC 2.0 (SendMessage, GetTask)</stringProp>
-          <stringProp name="A2ASampler.cacheScope">Disabled</stringProp>
+          <stringProp name="A2ASampler.cacheScope">Per Virtual User (Thread)</stringProp>
         </com.a2a.jmeter.sampler.A2ASampler>
         <hashTree/>
         <ResultCollector guiclass="com.a2a.jmeter.listener.A2AWorkflowListener" testclass="ResultCollector" testname="A2A Workflow Listener">

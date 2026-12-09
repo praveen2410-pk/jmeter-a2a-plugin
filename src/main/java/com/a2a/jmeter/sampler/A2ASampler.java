@@ -53,6 +53,7 @@ public class A2ASampler extends AbstractSampler implements TestStateListener {
 
     private static final String THREAD_VAR_PREFIX = "__A2A_CARD_CACHE__";
     private static final ObjectMapper MAPPER = new ObjectMapper();
+    // Java 17 HttpClient has no close(); a shared client avoids SelectorManager thread leaks across JMeter threads.
     private static final HttpClient HTTP_CLIENT = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(15))
             .build();
@@ -125,7 +126,7 @@ public class A2ASampler extends AbstractSampler implements TestStateListener {
                             cardResp.body());
                 }
 
-                String discoveredUrl = extractRpcUrlFromAgentCard(baseUrl, cardResp.body());
+                String discoveredUrl = extractRpcUrlFromAgentCard(baseUrl, cardResp.body(), profile);
                 if (discoveredUrl != null && !discoveredUrl.isBlank()) {
                     rpcEndpoint = discoveredUrl;
                 }
@@ -230,13 +231,20 @@ public class A2ASampler extends AbstractSampler implements TestStateListener {
                 if (profile.isRestBinding()) {
                     gtUrl = trimTrailingSlash(rpcEndpoint) + "/" + profile.getGetTaskMethod() + "/" + smParsed.getTaskId();
                     gtResp = sendGet(gtUrl, bearerToken, profile);
-                    addHttpSubResult(subResults, "TT - GetTask Poll #" + polls, "GET", gtUrl, "", gtResp, elapsedMs(pollStart));
+                    long pollMs = elapsedMs(pollStart);
+                    addHttpSubResult(subResults, "TT - GetTask Poll #" + polls, "GET", gtUrl, "", gtResp, pollMs);
+                    traceSamplerData.append("\n[GetTask Poll #").append(polls).append("] GET ").append(gtUrl)
+                            .append(" -> HTTP ").append(gtResp.statusCode()).append(" (").append(pollMs).append(" ms)\n");
                 } else {
                     gtUrl = rpcEndpoint;
                     gtPayload = buildGetTaskPayload(profile.getGetTaskMethod(), smParsed.getTaskId());
                     gtResp = sendPostJson(gtUrl, gtPayload, bearerToken, profile);
-                    addHttpSubResult(subResults, "TT - GetTask Poll #" + polls, "POST", gtUrl, gtPayload, gtResp, elapsedMs(pollStart));
+                    long pollMs = elapsedMs(pollStart);
+                    addHttpSubResult(subResults, "TT - GetTask Poll #" + polls, "POST", gtUrl, gtPayload, gtResp, pollMs);
+                    traceSamplerData.append("\n[GetTask Poll #").append(polls).append("] POST ").append(gtUrl)
+                            .append(" -> HTTP ").append(gtResp.statusCode()).append(" (").append(pollMs).append(" ms)\n");
                 }
+                result.setSamplerData(traceSamplerData.toString());
                 lastBody = gtResp.body();
 
                 if (gtResp.statusCode() < 200 || gtResp.statusCode() >= 300) {
@@ -387,48 +395,39 @@ public class A2ASampler extends AbstractSampler implements TestStateListener {
 
     private A2ASampleResult finishSuccess(A2ASampleResult result, List<SampleResult> subResults, long wfStartNanos,
                                           String code, String message, String responseBody) {
-        result.sampleEnd();
-        for (SampleResult sub : subResults) {
-            result.addSubResult(sub, false);
-        }
-        result.setWfMs(elapsedMs(wfStartNanos));
-        result.setWorkflowOutcome(A2ASampleResult.WorkflowOutcome.SUCCESS);
-        result.setSuccessful(true);
-        result.setResponseCode(code);
-        result.setResponseMessage(message);
-        result.setResponseData(responseBody == null ? "" : responseBody, StandardCharsets.UTF_8.name());
-        result.setDataType(SampleResult.TEXT);
-        return result;
+        return finalizeResult(result, subResults, wfStartNanos, A2ASampleResult.WorkflowOutcome.SUCCESS,
+                true, code, message, responseBody == null ? "" : responseBody);
     }
 
     private A2ASampleResult finishFailure(A2ASampleResult result, List<SampleResult> subResults, long wfStartNanos,
                                           String message, String responseBody) {
-        result.sampleEnd();
-        for (SampleResult sub : subResults) {
-            result.addSubResult(sub, false);
-        }
-        result.setWfMs(elapsedMs(wfStartNanos));
-        result.setWorkflowOutcome(A2ASampleResult.WorkflowOutcome.FAILURE);
-        result.setSuccessful(false);
-        result.setResponseCode("500");
-        result.setResponseMessage(message);
-        result.setResponseData(responseBody == null ? message : responseBody, StandardCharsets.UTF_8.name());
-        result.setDataType(SampleResult.TEXT);
-        return result;
+        return finalizeResult(result, subResults, wfStartNanos, A2ASampleResult.WorkflowOutcome.FAILURE,
+                false, "500", message, responseBody == null ? message : responseBody);
     }
 
     private A2ASampleResult finishInterrupted(A2ASampleResult result, List<SampleResult> subResults, long wfStartNanos,
                                               String message, String responseBody) {
+        return finalizeResult(result, subResults, wfStartNanos, A2ASampleResult.WorkflowOutcome.INTERRUPTED,
+                false, "409", message, responseBody == null ? message : responseBody);
+    }
+
+    private static A2ASampleResult finalizeResult(A2ASampleResult result, List<SampleResult> subResults, long wfStartNanos,
+                                                  A2ASampleResult.WorkflowOutcome outcome, boolean successful,
+                                                  String code, String message, String responseBody) {
         result.sampleEnd();
+        String threadName = result.getThreadName();
         for (SampleResult sub : subResults) {
+            if (threadName != null && !threadName.isBlank()) {
+                sub.setThreadName(threadName);
+            }
             result.addSubResult(sub, false);
         }
         result.setWfMs(elapsedMs(wfStartNanos));
-        result.setWorkflowOutcome(A2ASampleResult.WorkflowOutcome.INTERRUPTED);
-        result.setSuccessful(false);
-        result.setResponseCode("409");
+        result.setWorkflowOutcome(outcome);
+        result.setSuccessful(successful);
+        result.setResponseCode(code);
         result.setResponseMessage(message);
-        result.setResponseData(responseBody == null ? message : responseBody, StandardCharsets.UTF_8.name());
+        result.setResponseData(responseBody, StandardCharsets.UTF_8.name());
         result.setDataType(SampleResult.TEXT);
         return result;
     }
@@ -463,37 +462,79 @@ public class A2ASampler extends AbstractSampler implements TestStateListener {
         return HTTP_CLIENT.send(builder.build(), HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
     }
 
-    private static String extractRpcUrlFromAgentCard(String baseUrl, String cardJson) {
+    static String extractRpcUrlFromAgentCard(String baseUrl, String cardJson, A2AProtocolProfile profile) {
         try {
             JsonNode card = MAPPER.readTree(cardJson);
-            String rawUrl = null;
-            if (card.has("supportedInterfaces") && card.get("supportedInterfaces").isArray()
-                    && card.get("supportedInterfaces").size() > 0) {
-                JsonNode first = card.get("supportedInterfaces").get(0);
-                if (first.has("url") && !first.get("url").isNull()) {
-                    rawUrl = first.get("url").asText().trim();
-                }
-            }
+            String rawUrl = selectInterfaceUrl(card.get("supportedInterfaces"), profile);
             if ((rawUrl == null || rawUrl.isEmpty()) && card.has("url") && !card.get("url").isNull()) {
                 rawUrl = card.get("url").asText().trim();
             }
             if (rawUrl != null && !rawUrl.isEmpty()) {
-                URI baseUri = URI.create(baseUrl + "/");
-                URI resolved = baseUri.resolve(rawUrl);
-                // Protect against local dev cards (localhost / 127.0.0.1) when testing via remote proxy/Codespaces
-                String resolvedHost = resolved.getHost();
-                String baseHost = baseUri.getHost();
-                if (resolvedHost != null && baseHost != null
-                        && ("localhost".equalsIgnoreCase(resolvedHost) || "127.0.0.1".equals(resolvedHost))
-                        && !("localhost".equalsIgnoreCase(baseHost) || "127.0.0.1".equals(baseHost))) {
-                    String path = resolved.getRawPath();
-                    return baseUrl + (path != null && !path.isEmpty() ? path : "/");
-                }
-                return resolved.toString();
+                return resolveCardUrl(baseUrl, rawUrl);
             }
         } catch (Exception ignored) {
         }
         return null;
+    }
+
+    private static String selectInterfaceUrl(JsonNode interfaces, A2AProtocolProfile profile) {
+        if (interfaces == null || !interfaces.isArray() || interfaces.isEmpty()) {
+            return null;
+        }
+        String firstUrl = null;
+        String bindingMatchUrl = null;
+        for (JsonNode entry : interfaces) {
+            if (!entry.has("url") || entry.get("url").isNull()) continue;
+            String url = entry.get("url").asText().trim();
+            if (url.isEmpty()) continue;
+            if (firstUrl == null) firstUrl = url;
+
+            if (matchesBinding(entry, profile)) {
+                if (matchesProtocolVersion(entry, profile)) {
+                    return url;
+                }
+                if (bindingMatchUrl == null) bindingMatchUrl = url;
+            }
+        }
+        return bindingMatchUrl != null ? bindingMatchUrl : firstUrl;
+    }
+
+    private static boolean matchesBinding(JsonNode entry, A2AProtocolProfile profile) {
+        String binding = textOrEmpty(entry, "protocolBinding");
+        if (binding.isEmpty()) {
+            binding = textOrEmpty(entry, "transport");
+        }
+        if (binding.isEmpty()) return false;
+        String normalized = binding.trim().toUpperCase(java.util.Locale.ROOT);
+        if (profile.isRestBinding()) {
+            return "HTTP+JSON".equals(normalized) || "REST".equals(normalized);
+        }
+        return "JSONRPC".equals(normalized) || "JSON-RPC".equals(normalized);
+    }
+
+    private static boolean matchesProtocolVersion(JsonNode entry, A2AProtocolProfile profile) {
+        String version = textOrEmpty(entry, "protocolVersion").trim();
+        if (version.isEmpty()) return false;
+        return profile.isV1Protocol() ? version.startsWith("1.") : version.startsWith("0.");
+    }
+
+    private static String textOrEmpty(JsonNode node, String field) {
+        return node.has(field) && !node.get(field).isNull() ? node.get(field).asText() : "";
+    }
+
+    private static String resolveCardUrl(String baseUrl, String rawUrl) {
+        URI baseUri = URI.create(trimTrailingSlash(baseUrl) + "/");
+        URI resolved = baseUri.resolve(rawUrl);
+        // Protect against local dev cards (localhost / 127.0.0.1) when testing via remote proxy/Codespaces
+        String resolvedHost = resolved.getHost();
+        String baseHost = baseUri.getHost();
+        if (resolvedHost != null && baseHost != null
+                && ("localhost".equalsIgnoreCase(resolvedHost) || "127.0.0.1".equals(resolvedHost))
+                && !("localhost".equalsIgnoreCase(baseHost) || "127.0.0.1".equals(baseHost))) {
+            String path = resolved.getRawPath();
+            return trimTrailingSlash(baseUrl) + (path != null && !path.isEmpty() ? path : "/");
+        }
+        return resolved.toString();
     }
 
     private static String buildSendMessagePayload(A2AProtocolProfile profile, String promptText,
