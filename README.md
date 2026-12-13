@@ -64,6 +64,6 @@ Reference: https://codelabs.developers.google.com/intro-a2a-purchasing-concierge
 ## Build & Installation
 
 ```bash
-mvn clean package
+mvn clean package ( maven )
 cp target/jmeter-a2a-plugin-1.1.0.jar $JMETER_HOME/lib/ext/
 ```
