@@ -2,6 +2,21 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.1.1] - 2026-12-30
+
+### Fixed
+- `A2ASampler`: Stopped caching malformed Agent Card JSON/HTML responses, URL-encoded REST `taskId` path segments, prevented `/v1/v1/` double prefixes in REST URLs, switched REST binding `Content-Type` to `application/a2a+json` (A2A v1.0.1), handled IPv6 loopback (`::1` / `[::1]`) proxy rewrites, null-checked `JMeterContext` in card cache helpers, cleared stale `A2A_CONTEXT_ID` variables, kept `ttftMs` as `-1` (`N/A`) on status-only SSE streams, stripped repeated trailing slashes, and replaced deprecated `new URL()` with `URI.create().toURL()`.
+- `A2ACsvExporter`: Replaced the global lock with per-file locks and neutralized leading spreadsheet formula characters (`=`, `+`, `-`, `@`).
+- `A2AWorkflowListener` & `A2AResponseParser`: Used `Locale.ROOT` for summary formatting and role matching, and rounded average workflow/TTFT stats.
+
+### Changed
+- Updated `jackson-databind` to `2.18.13` (CVE-2026-110879), `junit-jupiter` to `5.14.5`, `maven-compiler-plugin` to `3.16.0` (`<release>17</release>`), and `maven-surefire-plugin` to `3.6.1`.
+- Upgraded GitHub Actions (`checkout@v7`, `setup-java@v6`, `github-script@v9`, `action-gh-release@v3`), added PR/push CI workflow (`.github/workflows/ci.yml`), and added weekly Dependabot config (`.github/dependabot.yml`).
+- Updated `SECURITY.md`, `README.md`, `docs/index.html`, and removed duplicate `sample/Code_Generated_Image 3.png`.
+
+### Tests
+- Added `A2ASamplerIntegrationTest`, `A2ACsvExporterTest`, `SampleTestPlanValidationTest`, and expanded `A2AResponseParserTest` and `A2ASamplerCardDiscoveryTest` (29/29 passing).
+
 ## [1.1.0] - 2026-12-09
 
 ### Added
