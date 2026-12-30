@@ -209,7 +209,7 @@ public class A2AResponseParser {
             JsonNode history = taskNode.get("history");
             for (int i = history.size() - 1; i >= 0; i--) {
                 JsonNode entry = history.get(i);
-                if (entry.has("role") && entry.get("role").asText().toLowerCase().contains("agent")) {
+                if (entry.has("role") && entry.get("role").asText().toLowerCase(java.util.Locale.ROOT).contains("agent")) {
                     String histText = extractTextFromParts(entry.get("parts"));
                     if (!histText.isEmpty()) {
                         sb.append(histText);

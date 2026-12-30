@@ -21,7 +21,7 @@ public final class A2ACsvExporter {
             "timestamp,threadUser,loop,sampler,protocol,responseType,acMs,smMs,taMs,ttMs,ttftMs,polls,taskState,wfMs,outcome,contextId,taskId";
 
     private static final Map<Path, BufferedWriter> WRITERS = new ConcurrentHashMap<>();
-    private static final Object LOCK = new Object();
+    private static final Map<Path, Object> FILE_LOCKS = new ConcurrentHashMap<>();
 
     private A2ACsvExporter() {
     }
@@ -32,7 +32,8 @@ public final class A2ACsvExporter {
         }
         Path path = Path.of(filePath.trim()).toAbsolutePath().normalize();
         String line = formatRow(sample);
-        synchronized (LOCK) {
+        Object lock = FILE_LOCKS.computeIfAbsent(path, k -> new Object());
+        synchronized (lock) {
             BufferedWriter writer = WRITERS.get(path);
             if (writer == null) {
                 Path parent = path.getParent();
@@ -59,7 +60,11 @@ public final class A2ACsvExporter {
             return;
         }
         Path path = Path.of(filePath.trim()).toAbsolutePath().normalize();
-        synchronized (LOCK) {
+        Object lock = FILE_LOCKS.get(path);
+        if (lock == null) {
+            return;
+        }
+        synchronized (lock) {
             BufferedWriter writer = WRITERS.remove(path);
             if (writer != null) {
                 try {
@@ -72,16 +77,10 @@ public final class A2ACsvExporter {
     }
 
     public static void closeAll() {
-        synchronized (LOCK) {
-            for (BufferedWriter writer : WRITERS.values()) {
-                try {
-                    writer.flush();
-                    writer.close();
-                } catch (IOException ignored) {
-                }
-            }
-            WRITERS.clear();
+        for (Path path : WRITERS.keySet().toArray(Path[]::new)) {
+            close(path.toString());
         }
+        FILE_LOCKS.clear();
     }
 
     public static String formatRow(SampleResult sample) {
@@ -136,9 +135,16 @@ public final class A2ACsvExporter {
 
     public static String csvEscape(String value) {
         if (value == null) return "";
-        if (value.contains(",") || value.contains("\"") || value.contains("\n") || value.contains("\r")) {
-            return "\"" + value.replace("\"", "\"\"") + "\"";
+        String safe = value;
+        if (!safe.isEmpty()) {
+            char first = safe.charAt(0);
+            if (first == '=' || first == '+' || first == '-' || first == '@') {
+                safe = "'" + safe;
+            }
         }
-        return value;
+        if (safe.contains(",") || safe.contains("\"") || safe.contains("\n") || safe.contains("\r")) {
+            return "\"" + safe.replace("\"", "\"\"") + "\"";
+        }
+        return safe;
     }
 }

@@ -9,11 +9,11 @@ An Apache JMeter plugin built with Maven for functional, load, and performance t
 
 ### A2A Protocol Sampler
 
-![Import Options](sample/Code_Generated_Image.png)
+![A2A Protocol Sampler GUI](sample/Code_Generated_Image.png)
 
 ### A2A Workflow Listener
 
-![Import Options](sample/Code_Generated_Image2.png)
+![A2A Workflow Listener GUI](sample/Code_Generated_Image2.png)
 
 ## Sample Test Plan & Results
 
@@ -50,7 +50,7 @@ Run any sample agent from the official [a2aproject/a2a-samples](https://github.c
   Shows per-stage timings (`Agent Card`, `Send Message`, `TTFT`, `Task Extract`, `Task Polling`, `Total Workflow`), poll count, task state, and final outcome, with `N/A` shown for any skipped stage, `.jtl` reload stage reconstruction (collapsing `AC`/`SM`/`TT` sub-results back into their parent row), and CSV export support.
 
 Reference: https://codelabs.developers.google.com/intro-a2a-purchasing-concierge
-![Import Options](sample/A2A_flow.png)
+![A2A Protocol Workflow Diagram](sample/A2A_flow.png)
 
 
 ## Project Structure
@@ -64,6 +64,6 @@ Reference: https://codelabs.developers.google.com/intro-a2a-purchasing-concierge
 ## Build & Installation
 
 ```bash
-mvn clean package ( maven )
+mvn clean package
 cp target/jmeter-a2a-plugin-1.1.0.jar $JMETER_HOME/lib/ext/
 ```

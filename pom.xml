@@ -13,11 +13,12 @@
 
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <maven.compiler.source>17</maven.compiler.source>
-        <maven.compiler.target>17</maven.compiler.target>
+        <maven.compiler.release>17</maven.compiler.release>
         <jmeter.version>5.6.3</jmeter.version>
-        <jackson.version>2.18.11</jackson.version>
-        <junit.version>5.10.3</junit.version>
+        <!-- 2.18.13 fixes CVE-2026-110879. Kept in 'provided' scope for JMeter 5.6.3 runtime
+             (which transitively bundles jackson-core/annotations 2.16.1). -->
+        <jackson.version>2.18.13</jackson.version>
+        <junit.version>5.14.5</junit.version>
     </properties>
 
     <dependencies>
@@ -52,16 +53,15 @@
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-compiler-plugin</artifactId>
-                <version>3.13.0</version>
+                <version>3.16.0</version>
                 <configuration>
-                    <source>17</source>
-                    <target>17</target>
+                    <release>17</release>
                 </configuration>
             </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>
-                <version>3.2.5</version>
+                <version>3.6.1</version>
             </plugin>
         </plugins>
     </build>

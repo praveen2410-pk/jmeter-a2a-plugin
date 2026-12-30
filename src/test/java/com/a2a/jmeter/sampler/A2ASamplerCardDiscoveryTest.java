@@ -76,4 +76,29 @@ class A2ASamplerCardDiscoveryTest {
         assertNotNull(decoded);
         assertEquals(info, decoded);
     }
+
+    @Test
+    void marksMalformedAgentCardInvalidAndHandlesIpv6AndRestPaths() {
+        A2ASampler.AgentCardInfo invalid = A2ASampler.inspectAgentCard(
+                "https://agent.example.com", "<html>login</html>", A2AProtocolProfile.JSON_RPC_V1_0, "https://agent.example.com/");
+        assertFalse(invalid.valid());
+        assertFalse(invalid.streamingSupported());
+
+        String ipv6Card = """
+                {
+                  "supportedInterfaces": [
+                    { "url": "http://[::1]:8080/rpc", "protocolBinding": "JSONRPC", "protocolVersion": "1.0" }
+                  ]
+                }
+                """;
+        assertEquals("https://proxy.example.com/rpc",
+                A2ASampler.extractRpcUrlFromAgentCard("https://proxy.example.com", ipv6Card, A2AProtocolProfile.JSON_RPC_V1_0));
+
+        assertEquals("https://agent.example.com/v1/message:send",
+                A2ASampler.appendRestPath("https://agent.example.com/v1///", "v1/message:send"));
+        assertEquals("https://agent.example.com/a2a/v1/tasks",
+                A2ASampler.appendRestPath("https://agent.example.com/a2a/", "v1/tasks"));
+        assertEquals("task%2F1%20a%3Fb%23c",
+                A2ASampler.encodePathSegment("task/1 a?b#c"));
+    }
 }
