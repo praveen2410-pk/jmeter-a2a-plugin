@@ -406,7 +406,8 @@ public class A2AWorkflowListener extends AbstractVisualizer implements Clearable
             return currentProtocol;
         }
         String lower = url.toLowerCase(Locale.ROOT);
-        if (lower.contains("/v1/message:send") || lower.contains("/v1/message:stream") || lower.contains("/v1/tasks")) {
+        if (lower.contains("/v1/message:send") || lower.contains("/v1/message:stream") || lower.contains("/v1/tasks")
+                || lower.contains("/message:send") || lower.contains("/message:stream") || lower.contains("/tasks/")) {
             return "HTTP_REST_V1";
         }
         if (!"HTTP_REST_V1".equals(currentProtocol) && subLabel.startsWith("AC - ")) {

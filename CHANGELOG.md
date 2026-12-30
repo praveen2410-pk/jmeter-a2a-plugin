@@ -2,6 +2,25 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Changed
+- Aligned `jackson-databind` in `pom.xml` to `2.16.1` to match Apache JMeter `5.6.3`'s bundled runtime Jackson version, and switched compiler config to `--release 17`.
+- Sent `Content-Type: application/a2a+json` for `HTTP_REST_V1` requests per A2A `v1.0.1`.
+- Replaced the abbreviated `LICENSE` notice with the full Apache License 2.0 text so GitHub detects `Apache-2.0`.
+- Updated `README.md` (Plugins Manager, CLI, and Docker install instructions, Quick Start, PerfAtlas badge, clean screenshot filenames/alt text), `SECURITY.md`, `CONTRIBUTING.md`, and `docs/index.html`, and removed unused duplicate images from `sample/`.
+
+### Added
+- Added `.github/workflows/ci.yml` to build, test, and check Jackson dependency alignment on pushes to `main` and pull requests.
+- Added `.github/dependabot.yml` (weekly Maven and GitHub Actions updates, ignoring `com.fasterxml.jackson.core:*` so JMeter `5.6.3` controls runtime Jackson).
+
+### Fixed
+- Preserved actual HTTP status codes on parent `SampleResult` failures instead of masking them as `500`.
+- Prevented duplicate `/v1/v1/` paths in REST `buildRestUrl()` when an Agent Card interface URL already ends with `/v1`.
+- URL-encoded `taskId` path segments in REST `GetTask` polling and honored `taskTimeoutMs` / remaining deadline in `sendPostJson` and polling requests.
+- Stopped caching invalid/unparseable Agent Card JSON responses, null-checked `JMeterContextService.getContext()` in cache helpers, and replaced deprecated `new URL(String)` calls with `URI.create(url).toURL()`.
+- Recognized canonical A2A `v1.0.1` REST paths (`/message:send`, `/message:stream`, `/tasks/`) when reloading `.jtl` files in `A2AWorkflowListener`.
+
 ## [1.1.0] - 2026-12-09
 
 ### Added

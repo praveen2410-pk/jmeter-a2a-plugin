@@ -8,7 +8,7 @@ import org.junit.jupiter.api.Test;
 
 import javax.swing.SwingUtilities;
 import javax.swing.table.DefaultTableModel;
-import java.net.URL;
+import java.net.URI;
 import java.util.Locale;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -154,14 +154,14 @@ class A2AWorkflowListenerTest {
         ssmAc.setSampleLabel("AC - Agent Card Discovery");
         ssmAc.setThreadName("Thread Group 1-1");
         ssmAc.setStampAndTime(1000L, 15L);
-        ssmAc.setURL(new URL("http://127.0.0.1:8080/.well-known/agent-card.json"));
+        ssmAc.setURL(URI.create("http://127.0.0.1:8080/.well-known/agent-card.json").toURL());
         ssmAc.setSuccessful(true);
 
         SampleResult ssmSm = new SampleResult();
         ssmSm.setSampleLabel("SM - SendStreamingMessage (SSE)");
         ssmSm.setThreadName("Thread Group 1-1");
         ssmSm.setStampAndTime(1015L, 320L);
-        ssmSm.setURL(new URL("http://127.0.0.1:8080/v1/message:stream"));
+        ssmSm.setURL(URI.create("http://127.0.0.1:8080/v1/message:stream").toURL());
         ssmSm.setSuccessful(true);
 
         // 2. Async polling workflow reloaded from CSV .jtl (cached AC + SM + 2 GetTask polls)
@@ -177,14 +177,14 @@ class A2AWorkflowListenerTest {
         asyncAc.setSampleLabel("AC - Agent Card (Cached)");
         asyncAc.setThreadName("Thread Group 1-2");
         asyncAc.setStampAndTime(2000L, 0L);
-        asyncAc.setURL(new URL("http://127.0.0.1:8080"));
+        asyncAc.setURL(URI.create("http://127.0.0.1:8080").toURL());
         asyncAc.setSuccessful(true);
 
         SampleResult asyncSm = new SampleResult();
         asyncSm.setSampleLabel("SM - SendMessage");
         asyncSm.setThreadName("Thread Group 1-2");
         asyncSm.setStampAndTime(2000L, 40L);
-        asyncSm.setURL(new URL("http://127.0.0.1:8080"));
+        asyncSm.setURL(URI.create("http://127.0.0.1:8080").toURL());
         asyncSm.setSuccessful(true);
 
         SampleResult poll1 = new SampleResult();
@@ -263,7 +263,7 @@ class A2AWorkflowListenerTest {
         ac.setSampleLabel("AC - Agent Card Discovery");
         ac.setThreadName("Thread Group 1-1");
         ac.setStampAndTime(1000L, 10L);
-        ac.setURL(new URL("http://127.0.0.1:8080/.well-known/agent.json"));
+        ac.setURL(URI.create("http://127.0.0.1:8080/.well-known/agent.json").toURL());
         ac.setSuccessful(true);
 
         listener.add(orphan);

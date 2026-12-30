@@ -13,10 +13,10 @@
 
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <maven.compiler.source>17</maven.compiler.source>
-        <maven.compiler.target>17</maven.compiler.target>
+        <maven.compiler.release>17</maven.compiler.release>
         <jmeter.version>5.6.3</jmeter.version>
-        <jackson.version>2.18.11</jackson.version>
+        <!-- Must match the Jackson version bundled in ApacheJMeter_core 5.6.3 (provided at runtime by JMeter). -->
+        <jackson.version>2.16.1</jackson.version>
         <junit.version>5.10.3</junit.version>
     </properties>
 
@@ -54,8 +54,7 @@
                 <artifactId>maven-compiler-plugin</artifactId>
                 <version>3.13.0</version>
                 <configuration>
-                    <source>17</source>
-                    <target>17</target>
+                    <release>17</release>
                 </configuration>
             </plugin>
             <plugin>

@@ -76,4 +76,22 @@ class A2ASamplerCardDiscoveryTest {
         assertNotNull(decoded);
         assertEquals(info, decoded);
     }
+
+    @Test
+    void flagsInvalidAgentCardJsonAndBuildsSafeRestUrls() {
+        A2ASampler.AgentCardParseResult invalid = A2ASampler.parseAgentCard(
+                "https://agent.example.com", "<html>login</html>",
+                A2AProtocolProfile.JSON_RPC_V1_0, "https://agent.example.com/");
+        assertFalse(invalid.parsed());
+        assertFalse(invalid.info().streamingSupported());
+        assertEquals("https://agent.example.com/", invalid.info().rpcUrl());
+
+        assertEquals("https://agent.example.com/v1/message:send",
+                A2ASampler.buildRestUrl("https://agent.example.com", "v1/message:send"));
+        assertEquals("https://agent.example.com/v1/message:send",
+                A2ASampler.buildRestUrl("https://agent.example.com/v1/", "v1/message:send"));
+        assertEquals("task%2F123%20abc", A2ASampler.encodePathSegment("task/123 abc"));
+        assertEquals("application/a2a+json", A2ASampler.contentTypeForProfile(A2AProtocolProfile.HTTP_REST_V1));
+        assertEquals("application/json", A2ASampler.contentTypeForProfile(A2AProtocolProfile.JSON_RPC_V1_0));
+    }
 }

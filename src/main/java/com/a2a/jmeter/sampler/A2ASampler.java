@@ -25,7 +25,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.net.URI;
-import java.net.URL;
+import java.net.URLEncoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
@@ -158,13 +158,20 @@ public class A2ASampler extends AbstractSampler implements TestStateListener {
 
                 if (cardResp.statusCode() < 200 || cardResp.statusCode() >= 300) {
                     result.setSamplerData(traceSamplerData.toString());
-                    return finishFailure(result, subResults, wfStartNanos, "Agent Card failed with HTTP " + cardResp.statusCode(),
+                    return finishFailure(result, subResults, wfStartNanos,
+                            String.valueOf(cardResp.statusCode()),
+                            "Agent Card failed with HTTP " + cardResp.statusCode(),
                             cardResp.body(), null);
                 }
 
-                cardInfo = inspectAgentCard(baseUrl, cardResp.body(), profile, rpcEndpoint);
+                AgentCardParseResult parsedCard = parseAgentCard(baseUrl, cardResp.body(), profile, rpcEndpoint);
+                cardInfo = parsedCard.info();
                 rpcEndpoint = cardInfo.rpcUrl();
-                putCachedCardInfo(cacheScope, cacheKey, cardInfo);
+                if (parsedCard.parsed()) {
+                    putCachedCardInfo(cacheScope, cacheKey, cardInfo);
+                } else {
+                    log.warn("Agent Card from {} was not valid JSON; using fallback URL without caching.", cardUrl);
+                }
             }
 
             boolean streamingMode = shouldUseStreaming(returnImmediately,
@@ -178,7 +185,7 @@ public class A2ASampler extends AbstractSampler implements TestStateListener {
 
             // 2. SendMessage
             String smUrl = profile.isRestBinding()
-                    ? trimTrailingSlash(rpcEndpoint) + "/" + profile.getSendMethod()
+                    ? buildRestUrl(rpcEndpoint, profile.getSendMethod())
                     : rpcEndpoint;
             String smPayload = buildSendMessagePayload(profile, profile.getSendMethod(), promptText,
                     contextId, taskId, returnImmediately);
@@ -187,13 +194,15 @@ public class A2ASampler extends AbstractSampler implements TestStateListener {
             result.setSamplerData(traceSamplerData.toString());
 
             long smStart = System.nanoTime();
-            HttpResponse<String> smResp = sendPostJson(smUrl, smPayload, bearerToken, customHeaders, profile);
+            HttpResponse<String> smResp = sendPostJson(smUrl, smPayload, bearerToken, customHeaders, profile, taskTimeoutMs);
             long smMs = elapsedMs(smStart);
             result.setSmMs(smMs);
             addHttpSubResult(subResults, "SM - SendMessage", "POST", smUrl, smPayload, smResp, smMs);
 
             if (smResp.statusCode() < 200 || smResp.statusCode() >= 300) {
-                return finishFailure(result, subResults, wfStartNanos, "SendMessage failed with HTTP " + smResp.statusCode(),
+                return finishFailure(result, subResults, wfStartNanos,
+                        String.valueOf(smResp.statusCode()),
+                        "SendMessage failed with HTTP " + smResp.statusCode(),
                         smResp.body(), null);
             }
 
@@ -324,8 +333,8 @@ public class A2ASampler extends AbstractSampler implements TestStateListener {
             String gtUrl;
             String gtPayload = "";
             if (profile.isRestBinding()) {
-                gtUrl = trimTrailingSlash(rpcEndpoint) + "/" + profile.getGetTaskMethod() + "/" + taskId;
-                gtResp = sendGet(gtUrl, bearerToken, customHeaders, profile);
+                gtUrl = buildRestUrl(rpcEndpoint, profile.getGetTaskMethod() + "/" + encodePathSegment(taskId));
+                gtResp = sendGet(gtUrl, bearerToken, customHeaders, profile, remainingMs);
                 long pollMs = elapsedMs(pollStart);
                 addHttpSubResult(subResults, "TT - GetTask Poll #" + polls, "GET", gtUrl, "", gtResp, pollMs);
                 traceSamplerData.append("\n[GetTask Poll #").append(polls).append("] GET ").append(gtUrl)
@@ -333,7 +342,7 @@ public class A2ASampler extends AbstractSampler implements TestStateListener {
             } else {
                 gtUrl = rpcEndpoint;
                 gtPayload = buildGetTaskPayload(profile.getGetTaskMethod(), taskId);
-                gtResp = sendPostJson(gtUrl, gtPayload, bearerToken, customHeaders, profile);
+                gtResp = sendPostJson(gtUrl, gtPayload, bearerToken, customHeaders, profile, remainingMs);
                 long pollMs = elapsedMs(pollStart);
                 addHttpSubResult(subResults, "TT - GetTask Poll #" + polls, "POST", gtUrl, gtPayload, gtResp, pollMs);
                 traceSamplerData.append("\n[GetTask Poll #").append(polls).append("] POST ").append(gtUrl)
@@ -345,6 +354,7 @@ public class A2ASampler extends AbstractSampler implements TestStateListener {
             if (gtResp.statusCode() < 200 || gtResp.statusCode() >= 300) {
                 result.setTtMs(elapsedMs(ttStart));
                 return finishFailure(result, subResults, wfStartNanos,
+                        String.valueOf(gtResp.statusCode()),
                         "GetTask failed with HTTP " + gtResp.statusCode(), lastBody, lastText);
             }
 
@@ -416,7 +426,8 @@ public class A2ASampler extends AbstractSampler implements TestStateListener {
     private AgentCardInfo getCachedCardInfo(String cacheScope, String cacheKey) {
         if (CACHE_DISABLED.equals(cacheScope)) return null;
         if (CACHE_GLOBAL.equals(cacheScope)) return GLOBAL_CARD_CACHE.get(cacheKey);
-        JMeterVariables vars = JMeterContextService.getContext().getVariables();
+        JMeterContext context = JMeterContextService.getContext();
+        JMeterVariables vars = context != null ? context.getVariables() : null;
         return vars != null ? AgentCardInfo.decode(vars.get(THREAD_VAR_PREFIX + cacheKey)) : null;
     }
 
@@ -426,7 +437,8 @@ public class A2ASampler extends AbstractSampler implements TestStateListener {
             GLOBAL_CARD_CACHE.put(cacheKey, info);
             return;
         }
-        JMeterVariables vars = JMeterContextService.getContext().getVariables();
+        JMeterContext context = JMeterContextService.getContext();
+        JMeterVariables vars = context != null ? context.getVariables() : null;
         if (vars != null) vars.put(THREAD_VAR_PREFIX + cacheKey, info.encode());
     }
 
@@ -495,7 +507,7 @@ public class A2ASampler extends AbstractSampler implements TestStateListener {
                                                    String expectedSubstring, String bearerToken,
                                                    Map<String, String> customHeaders) throws Exception {
         String streamUrl = profile.isRestBinding()
-                ? trimTrailingSlash(rpcEndpoint) + "/" + profile.getStreamMethod()
+                ? buildRestUrl(rpcEndpoint, profile.getStreamMethod())
                 : rpcEndpoint;
         String streamPayload = buildSendMessagePayload(profile, profile.getStreamMethod(), promptText,
                 contextId, taskId, returnImmediately);
@@ -518,6 +530,7 @@ public class A2ASampler extends AbstractSampler implements TestStateListener {
             addStreamingSubResult(subResults, "SM - SendStreamingMessage (SSE)", streamUrl, streamPayload,
                     resp.statusCode(), formatHeaders(resp), errBody, smMs);
             return finishFailure(result, subResults, wfStartNanos,
+                    String.valueOf(resp.statusCode()),
                     "SendStreamingMessage failed with HTTP " + resp.statusCode(), errBody, null);
         }
 
@@ -723,7 +736,7 @@ public class A2ASampler extends AbstractSampler implements TestStateListener {
     }
 
     private static void setUrlSafely(SampleResult sr, String url) {
-        try { sr.setURL(new URL(url)); } catch (Exception ignored) {}
+        try { sr.setURL(URI.create(url).toURL()); } catch (Exception ignored) {}
     }
 
     private long parsePositiveLong(String propertyName, long defaultValue) {
@@ -745,8 +758,14 @@ public class A2ASampler extends AbstractSampler implements TestStateListener {
 
     private A2ASampleResult finishFailure(A2ASampleResult result, List<SampleResult> subResults, long wfStartNanos,
                                           String message, String responseBody, String replyText) {
+        return finishFailure(result, subResults, wfStartNanos, "500", message, responseBody, replyText);
+    }
+
+    private A2ASampleResult finishFailure(A2ASampleResult result, List<SampleResult> subResults, long wfStartNanos,
+                                          String code, String message, String responseBody, String replyText) {
         return finalizeResult(result, subResults, wfStartNanos, A2ASampleResult.WorkflowOutcome.FAILURE,
-                false, "500", message, responseBody == null ? message : responseBody, replyText);
+                false, (code == null || code.isBlank()) ? "500" : code,
+                message, responseBody == null ? message : responseBody, replyText);
     }
 
     private A2ASampleResult finishInterrupted(A2ASampleResult result, List<SampleResult> subResults, long wfStartNanos,
@@ -818,9 +837,14 @@ public class A2ASampler extends AbstractSampler implements TestStateListener {
 
     private static HttpResponse<String> sendGet(String url, String bearerToken, Map<String, String> customHeaders,
                                                 A2AProtocolProfile profile) throws Exception {
+        return sendGet(url, bearerToken, customHeaders, profile, 15_000L);
+    }
+
+    private static HttpResponse<String> sendGet(String url, String bearerToken, Map<String, String> customHeaders,
+                                                A2AProtocolProfile profile, long timeoutMs) throws Exception {
         HttpRequest.Builder builder = HttpRequest.newBuilder()
                 .uri(URI.create(url))
-                .timeout(Duration.ofSeconds(15))
+                .timeout(Duration.ofMillis(Math.max(5_000L, timeoutMs)))
                 .GET();
         applyCommonHeaders(builder, bearerToken, customHeaders, profile, false);
         return HTTP_CLIENT.send(builder.build(), HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
@@ -828,11 +852,11 @@ public class A2ASampler extends AbstractSampler implements TestStateListener {
 
     private static HttpResponse<String> sendPostJson(String url, String jsonBody, String bearerToken,
                                                      Map<String, String> customHeaders,
-                                                     A2AProtocolProfile profile) throws Exception {
+                                                     A2AProtocolProfile profile, long timeoutMs) throws Exception {
         HttpRequest.Builder builder = HttpRequest.newBuilder()
                 .uri(URI.create(url))
-                .timeout(Duration.ofSeconds(30))
-                .header("Content-Type", "application/json")
+                .timeout(Duration.ofMillis(Math.max(5_000L, timeoutMs)))
+                .header("Content-Type", contentTypeForProfile(profile))
                 .POST(HttpRequest.BodyPublishers.ofString(jsonBody, StandardCharsets.UTF_8));
         applyCommonHeaders(builder, bearerToken, customHeaders, profile, false);
         return HTTP_CLIENT.send(builder.build(), HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
@@ -843,11 +867,15 @@ public class A2ASampler extends AbstractSampler implements TestStateListener {
                                                          A2AProtocolProfile profile, long timeoutMs) throws Exception {
         HttpRequest.Builder builder = HttpRequest.newBuilder()
                 .uri(URI.create(url))
-                .timeout(Duration.ofMillis(Math.max(5000L, timeoutMs)))
-                .header("Content-Type", "application/json")
+                .timeout(Duration.ofMillis(Math.max(5_000L, timeoutMs)))
+                .header("Content-Type", contentTypeForProfile(profile))
                 .POST(HttpRequest.BodyPublishers.ofString(jsonBody, StandardCharsets.UTF_8));
         applyCommonHeaders(builder, bearerToken, customHeaders, profile, true);
         return HTTP_CLIENT.send(builder.build(), HttpResponse.BodyHandlers.ofInputStream());
+    }
+
+    static String contentTypeForProfile(A2AProtocolProfile profile) {
+        return profile != null && profile.isRestBinding() ? "application/a2a+json" : "application/json";
     }
 
     public static void applyCommonHeaders(HttpRequest.Builder builder, String bearerToken,
@@ -871,10 +899,16 @@ public class A2ASampler extends AbstractSampler implements TestStateListener {
         }
     }
 
-    static AgentCardInfo inspectAgentCard(String baseUrl, String cardJson,
-                                          A2AProtocolProfile profile, String fallbackRpcUrl) {
+    record AgentCardParseResult(AgentCardInfo info, boolean parsed) {
+    }
+
+    static AgentCardParseResult parseAgentCard(String baseUrl, String cardJson,
+                                               A2AProtocolProfile profile, String fallbackRpcUrl) {
         try {
             JsonNode card = MAPPER.readTree(cardJson);
+            if (card == null || !card.isObject()) {
+                return new AgentCardParseResult(new AgentCardInfo(fallbackRpcUrl, false), false);
+            }
             boolean streamingSupported = card.path("capabilities").path("streaming").asBoolean(false);
             String rawUrl = selectInterfaceUrl(card.get("supportedInterfaces"), profile);
             if ((rawUrl == null || rawUrl.isEmpty()) && card.has("url") && !card.get("url").isNull()) {
@@ -883,10 +917,15 @@ public class A2ASampler extends AbstractSampler implements TestStateListener {
             String resolvedUrl = (rawUrl != null && !rawUrl.isEmpty())
                     ? resolveCardUrl(baseUrl, rawUrl)
                     : fallbackRpcUrl;
-            return new AgentCardInfo(resolvedUrl, streamingSupported);
+            return new AgentCardParseResult(new AgentCardInfo(resolvedUrl, streamingSupported), true);
         } catch (Exception ignored) {
-            return new AgentCardInfo(fallbackRpcUrl, false);
+            return new AgentCardParseResult(new AgentCardInfo(fallbackRpcUrl, false), false);
         }
+    }
+
+    static AgentCardInfo inspectAgentCard(String baseUrl, String cardJson,
+                                          A2AProtocolProfile profile, String fallbackRpcUrl) {
+        return parseAgentCard(baseUrl, cardJson, profile, fallbackRpcUrl).info();
     }
 
     static String extractRpcUrlFromAgentCard(String baseUrl, String cardJson, A2AProtocolProfile profile) {
@@ -1021,6 +1060,23 @@ public class A2ASampler extends AbstractSampler implements TestStateListener {
 
     private static String nonBlankOrDefault(String value, String fallback) {
         return (value == null || value.isBlank()) ? fallback : value.trim();
+    }
+
+    static String buildRestUrl(String rpcEndpoint, String methodPath) {
+        String base = trimTrailingSlash(rpcEndpoint == null ? "" : rpcEndpoint.trim());
+        String method = methodPath == null ? "" : methodPath.trim();
+        while (method.startsWith("/")) {
+            method = method.substring(1);
+        }
+        // Avoid doubling /v1 when the Agent Card interface URL already ends with /v1.
+        if (base.endsWith("/v1") && method.startsWith("v1/")) {
+            method = method.substring(3);
+        }
+        return base + "/" + method;
+    }
+
+    static String encodePathSegment(String value) {
+        return URLEncoder.encode(value == null ? "" : value, StandardCharsets.UTF_8).replace("+", "%20");
     }
 
     private static String ensureLeadingSlash(String path) {
