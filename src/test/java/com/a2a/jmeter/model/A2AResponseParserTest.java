@@ -92,4 +92,39 @@ class A2AResponseParserTest {
         assertNull(nullId.getTaskId());
         assertEquals(A2ATaskState.UNKNOWN, nullId.getTaskState());
     }
+
+    @Test
+    void handlesMalformedEmptyAndLocaleSensitiveInputs() {
+        assertEquals(A2AResponse.ResponseType.ERROR, A2AResponseParser.parse("").getResponseType());
+        assertEquals(A2AResponse.ResponseType.ERROR, A2AResponseParser.parse("{not-json").getResponseType());
+        assertEquals(A2AResponse.ResponseType.ERROR, A2AResponseParser.parse("{\"result\":null}").getResponseType());
+        assertEquals(A2ATaskState.CANCELED, A2ATaskState.fromString("cancelled"));
+        assertEquals(A2ATaskState.AUTH_REQUIRED, A2ATaskState.fromString("TASK_STATE_AUTH_REQUIRED"));
+
+        java.util.Locale prev = java.util.Locale.getDefault();
+        try {
+            java.util.Locale.setDefault(new java.util.Locale("tr", "TR"));
+            String historyTask = """
+                    {
+                      "id": "task-tr",
+                      "status": { "state": "working" },
+                      "history": [
+                        { "role": "AGENT", "parts": [ { "text": "Fallback reply" } ] }
+                      ]
+                    }
+                    """;
+            A2AResponse resp = A2AResponseParser.parse(historyTask);
+            assertEquals(A2AResponse.ResponseType.TASK, resp.getResponseType());
+            assertEquals("Fallback reply", resp.getTextContent());
+        } finally {
+            java.util.Locale.setDefault(prev);
+        }
+
+        A2AResponseParser.StreamEvent su = A2AResponseParser.parseStreamEvent("""
+                {"kind":"status-update","taskId":"t1","contextId":"c1","status":{"state":"working"},"final":false}
+                """);
+        assertEquals(A2AResponseParser.StreamEvent.EventKind.STATUS_UPDATE, su.getEventKind());
+        assertEquals(A2ATaskState.WORKING, su.getTaskState());
+        assertFalse(su.isFinalEvent());
+    }
 }

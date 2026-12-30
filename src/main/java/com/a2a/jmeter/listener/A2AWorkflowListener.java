@@ -477,10 +477,10 @@ public class A2AWorkflowListener extends AbstractVisualizer implements Clearable
     }
 
     private void updateSummary() {
-        long avgWf = totalCount > 0 ? totalWfMs / totalCount : 0;
-        String avgTtft = ttftCount > 0 ? (totalTtftMs / ttftCount) + " ms" : "N/A";
+        long avgWf = totalCount > 0 ? Math.round((double) totalWfMs / totalCount) : 0;
+        String avgTtft = ttftCount > 0 ? Math.round((double) totalTtftMs / ttftCount) + " ms" : "N/A";
         double avgPolls = totalCount > 0 ? (double) totalPolls / totalCount : 0.0;
-        summaryLabel.setText(String.format(
+        summaryLabel.setText(String.format(Locale.ROOT,
                 "Samples: %d | Success: %d | Failure: %d | Interrupted: %d | Avg Workflow: %d ms | Avg TTFT: %s | Avg Polls: %.1f",
                 totalCount, successCount, failureCount, interruptedCount, avgWf, avgTtft, avgPolls));
     }

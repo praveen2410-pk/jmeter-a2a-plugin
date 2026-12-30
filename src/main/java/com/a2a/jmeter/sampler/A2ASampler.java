@@ -25,7 +25,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.net.URI;
-import java.net.URL;
+import java.net.URLEncoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
@@ -68,6 +68,7 @@ public class A2ASampler extends AbstractSampler implements TestStateListener {
     public static final String CACHE_GLOBAL = "Global (All Users)";
     public static final String CACHE_DISABLED = "Disabled";
     public static final String A2A_METRICS_CSV_PROP = "a2a.metrics.csv";
+    static final String A2A_JSON_MEDIA_TYPE = "application/a2a+json";
 
     private static final String THREAD_VAR_PREFIX = "__A2A_CARD_CACHE__";
     private static final ObjectMapper MAPPER = new ObjectMapper();
@@ -164,7 +165,11 @@ public class A2ASampler extends AbstractSampler implements TestStateListener {
 
                 cardInfo = inspectAgentCard(baseUrl, cardResp.body(), profile, rpcEndpoint);
                 rpcEndpoint = cardInfo.rpcUrl();
-                putCachedCardInfo(cacheScope, cacheKey, cardInfo);
+                if (cardInfo.valid()) {
+                    putCachedCardInfo(cacheScope, cacheKey, cardInfo);
+                } else {
+                    log.warn("Skipping Agent Card cache for {} because the response was not valid JSON", cardUrl);
+                }
             }
 
             boolean streamingMode = shouldUseStreaming(returnImmediately,
@@ -178,7 +183,7 @@ public class A2ASampler extends AbstractSampler implements TestStateListener {
 
             // 2. SendMessage
             String smUrl = profile.isRestBinding()
-                    ? trimTrailingSlash(rpcEndpoint) + "/" + profile.getSendMethod()
+                    ? appendRestPath(rpcEndpoint, profile.getSendMethod())
                     : rpcEndpoint;
             String smPayload = buildSendMessagePayload(profile, profile.getSendMethod(), promptText,
                     contextId, taskId, returnImmediately);
@@ -324,7 +329,7 @@ public class A2ASampler extends AbstractSampler implements TestStateListener {
             String gtUrl;
             String gtPayload = "";
             if (profile.isRestBinding()) {
-                gtUrl = trimTrailingSlash(rpcEndpoint) + "/" + profile.getGetTaskMethod() + "/" + taskId;
+                gtUrl = appendRestPath(rpcEndpoint, profile.getGetTaskMethod()) + "/" + encodePathSegment(taskId);
                 gtResp = sendGet(gtUrl, bearerToken, customHeaders, profile);
                 long pollMs = elapsedMs(pollStart);
                 addHttpSubResult(subResults, "TT - GetTask Poll #" + polls, "GET", gtUrl, "", gtResp, pollMs);
@@ -416,21 +421,29 @@ public class A2ASampler extends AbstractSampler implements TestStateListener {
     private AgentCardInfo getCachedCardInfo(String cacheScope, String cacheKey) {
         if (CACHE_DISABLED.equals(cacheScope)) return null;
         if (CACHE_GLOBAL.equals(cacheScope)) return GLOBAL_CARD_CACHE.get(cacheKey);
-        JMeterVariables vars = JMeterContextService.getContext().getVariables();
+        JMeterContext context = JMeterContextService.getContext();
+        if (context == null) return null;
+        JMeterVariables vars = context.getVariables();
         return vars != null ? AgentCardInfo.decode(vars.get(THREAD_VAR_PREFIX + cacheKey)) : null;
     }
 
     private void putCachedCardInfo(String cacheScope, String cacheKey, AgentCardInfo info) {
-        if (CACHE_DISABLED.equals(cacheScope) || info == null) return;
+        if (CACHE_DISABLED.equals(cacheScope) || info == null || !info.valid()) return;
         if (CACHE_GLOBAL.equals(cacheScope)) {
             GLOBAL_CARD_CACHE.put(cacheKey, info);
             return;
         }
-        JMeterVariables vars = JMeterContextService.getContext().getVariables();
+        JMeterContext context = JMeterContextService.getContext();
+        if (context == null) return;
+        JMeterVariables vars = context.getVariables();
         if (vars != null) vars.put(THREAD_VAR_PREFIX + cacheKey, info.encode());
     }
 
-    record AgentCardInfo(String rpcUrl, boolean streamingSupported) {
+    record AgentCardInfo(String rpcUrl, boolean streamingSupported, boolean valid) {
+        AgentCardInfo(String rpcUrl, boolean streamingSupported) {
+            this(rpcUrl, streamingSupported, true);
+        }
+
         String encode() {
             return streamingSupported + "|" + (rpcUrl == null ? "" : rpcUrl);
         }
@@ -439,7 +452,7 @@ public class A2ASampler extends AbstractSampler implements TestStateListener {
             if (raw == null || raw.isBlank()) return null;
             String[] parts = raw.split("\\|", 2);
             if (parts.length < 2) return null;
-            return new AgentCardInfo(parts[1], Boolean.parseBoolean(parts[0]));
+            return new AgentCardInfo(parts[1], Boolean.parseBoolean(parts[0]), true);
         }
     }
 
@@ -495,7 +508,7 @@ public class A2ASampler extends AbstractSampler implements TestStateListener {
                                                    String expectedSubstring, String bearerToken,
                                                    Map<String, String> customHeaders) throws Exception {
         String streamUrl = profile.isRestBinding()
-                ? trimTrailingSlash(rpcEndpoint) + "/" + profile.getStreamMethod()
+                ? appendRestPath(rpcEndpoint, profile.getStreamMethod())
                 : rpcEndpoint;
         String streamPayload = buildSendMessagePayload(profile, profile.getStreamMethod(), promptText,
                 contextId, taskId, returnImmediately);
@@ -546,9 +559,10 @@ public class A2ASampler extends AbstractSampler implements TestStateListener {
         result.setTtMs(-1L);
         result.setPollCount(0);
         result.setResponseTypeLabel("SSE Stream");
-        String timingLine = String.format(
-                "[SSE Timing] First Event: +%d ms | First Token (TTFT): +%d ms | Last Event / Stream End: +%d ms | Events: %d",
-                streamOutcome.firstEventMs(), result.getTtftMs(), streamMs, streamOutcome.eventCount());
+        String ttftLabel = result.getTtftMs() >= 0 ? ("+" + result.getTtftMs() + " ms") : "N/A";
+        String timingLine = String.format(Locale.ROOT,
+                "[SSE Timing] First Event: +%d ms | First Token (TTFT): %s | Last Event / Stream End: +%d ms | Events: %d",
+                streamOutcome.firstEventMs(), ttftLabel, streamMs, streamOutcome.eventCount());
         traceSamplerData.append(timingLine).append("\n");
         result.setSamplerData(traceSamplerData.toString());
         addStreamingSubResult(subResults, "SM - SendStreamingMessage (SSE)", streamUrl, streamPayload,
@@ -674,9 +688,8 @@ public class A2ASampler extends AbstractSampler implements TestStateListener {
 
         private StreamOutcome finish() {
             long firstEv = firstEventMs >= 0 ? firstEventMs : elapsedMs(smStartNanos);
-            long ttftMs = firstTokenMs >= 0 ? firstTokenMs : firstEv;
-            result.setTtftMs(ttftMs);
-            result.setLatency(ttftMs);
+            result.setTtftMs(firstTokenMs);
+            result.setLatency(firstTokenMs >= 0 ? firstTokenMs : firstEv);
             if (eventCount == 0 && errorMessage == null) {
                 errorMessage = "SSE stream ended with 0 data events";
             }
@@ -723,7 +736,7 @@ public class A2ASampler extends AbstractSampler implements TestStateListener {
     }
 
     private static void setUrlSafely(SampleResult sr, String url) {
-        try { sr.setURL(new URL(url)); } catch (Exception ignored) {}
+        try { sr.setURL(URI.create(url).toURL()); } catch (Exception ignored) {}
     }
 
     private long parsePositiveLong(String propertyName, long defaultValue) {
@@ -786,6 +799,8 @@ public class A2ASampler extends AbstractSampler implements TestStateListener {
         JMeterVariables vars = context.getVariables();
         if (result.getContextId() != null && !result.getContextId().isBlank()) {
             vars.put("A2A_CONTEXT_ID", result.getContextId());
+        } else {
+            vars.remove("A2A_CONTEXT_ID");
         }
         if (result.getTaskId() != null && !result.getTaskId().isBlank()) {
             vars.put("A2A_TASK_ID", result.getTaskId());
@@ -829,10 +844,11 @@ public class A2ASampler extends AbstractSampler implements TestStateListener {
     private static HttpResponse<String> sendPostJson(String url, String jsonBody, String bearerToken,
                                                      Map<String, String> customHeaders,
                                                      A2AProtocolProfile profile) throws Exception {
+        String contentType = profile.isRestBinding() ? A2A_JSON_MEDIA_TYPE : "application/json";
         HttpRequest.Builder builder = HttpRequest.newBuilder()
                 .uri(URI.create(url))
                 .timeout(Duration.ofSeconds(30))
-                .header("Content-Type", "application/json")
+                .header("Content-Type", contentType)
                 .POST(HttpRequest.BodyPublishers.ofString(jsonBody, StandardCharsets.UTF_8));
         applyCommonHeaders(builder, bearerToken, customHeaders, profile, false);
         return HTTP_CLIENT.send(builder.build(), HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
@@ -841,10 +857,11 @@ public class A2ASampler extends AbstractSampler implements TestStateListener {
     private static HttpResponse<InputStream> sendPostSse(String url, String jsonBody, String bearerToken,
                                                          Map<String, String> customHeaders,
                                                          A2AProtocolProfile profile, long timeoutMs) throws Exception {
+        String contentType = profile.isRestBinding() ? A2A_JSON_MEDIA_TYPE : "application/json";
         HttpRequest.Builder builder = HttpRequest.newBuilder()
                 .uri(URI.create(url))
                 .timeout(Duration.ofMillis(Math.max(5000L, timeoutMs)))
-                .header("Content-Type", "application/json")
+                .header("Content-Type", contentType)
                 .POST(HttpRequest.BodyPublishers.ofString(jsonBody, StandardCharsets.UTF_8));
         applyCommonHeaders(builder, bearerToken, customHeaders, profile, true);
         return HTTP_CLIENT.send(builder.build(), HttpResponse.BodyHandlers.ofInputStream());
@@ -883,9 +900,9 @@ public class A2ASampler extends AbstractSampler implements TestStateListener {
             String resolvedUrl = (rawUrl != null && !rawUrl.isEmpty())
                     ? resolveCardUrl(baseUrl, rawUrl)
                     : fallbackRpcUrl;
-            return new AgentCardInfo(resolvedUrl, streamingSupported);
+            return new AgentCardInfo(resolvedUrl, streamingSupported, true);
         } catch (Exception ignored) {
-            return new AgentCardInfo(fallbackRpcUrl, false);
+            return new AgentCardInfo(fallbackRpcUrl, false, false);
         }
     }
 
@@ -941,16 +958,22 @@ public class A2ASampler extends AbstractSampler implements TestStateListener {
     private static String resolveCardUrl(String baseUrl, String rawUrl) {
         URI baseUri = URI.create(trimTrailingSlash(baseUrl) + "/");
         URI resolved = baseUri.resolve(rawUrl);
-        // Protect against local dev cards (localhost / 127.0.0.1) when testing via remote proxy/Codespaces
+        // Protect against local dev cards (localhost / 127.0.0.1 / ::1) when testing via remote proxy/Codespaces
         String resolvedHost = resolved.getHost();
         String baseHost = baseUri.getHost();
-        if (resolvedHost != null && baseHost != null
-                && ("localhost".equalsIgnoreCase(resolvedHost) || "127.0.0.1".equals(resolvedHost))
-                && !("localhost".equalsIgnoreCase(baseHost) || "127.0.0.1".equals(baseHost))) {
+        if (baseHost != null && isLoopbackHost(resolvedHost) && !isLoopbackHost(baseHost)) {
             String path = resolved.getRawPath();
             return trimTrailingSlash(baseUrl) + (path != null && !path.isEmpty() ? path : "/");
         }
         return resolved.toString();
+    }
+
+    private static boolean isLoopbackHost(String host) {
+        if (host == null) return false;
+        return "localhost".equalsIgnoreCase(host)
+                || "127.0.0.1".equals(host)
+                || "::1".equals(host)
+                || "[::1]".equals(host);
     }
 
     static String buildSendMessagePayload(A2AProtocolProfile profile, String methodName, String promptText,
@@ -1015,8 +1038,25 @@ public class A2ASampler extends AbstractSampler implements TestStateListener {
         return Math.max(0L, (System.nanoTime() - startNanos) / 1_000_000L);
     }
 
+    static String appendRestPath(String endpoint, String methodPath) {
+        String base = trimTrailingSlash(endpoint);
+        String method = methodPath.startsWith("/") ? methodPath.substring(1) : methodPath;
+        if (base.endsWith("/v1") && method.startsWith("v1/")) {
+            method = method.substring(3);
+        }
+        return base + "/" + method;
+    }
+
+    static String encodePathSegment(String value) {
+        return URLEncoder.encode(value, StandardCharsets.UTF_8).replace("+", "%20");
+    }
+
     private static String trimTrailingSlash(String url) {
-        return url.endsWith("/") ? url.substring(0, url.length() - 1) : url;
+        int end = url.length();
+        while (end > 0 && url.charAt(end - 1) == '/') {
+            end--;
+        }
+        return url.substring(0, end);
     }
 
     private static String nonBlankOrDefault(String value, String fallback) {
